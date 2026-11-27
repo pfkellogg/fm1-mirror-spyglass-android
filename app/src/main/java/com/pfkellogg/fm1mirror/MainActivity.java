@@ -149,7 +149,7 @@ public class MainActivity extends Activity {
     private final java.util.List<Button> movable = new java.util.ArrayList<>();
     private FrameLayout stage;
     private ScrollView panelScroll;
-    private Button lookButton, keysButton, updateButton, mirrorButton, smoothButton, showMirror, mellotronButton;
+    private Button lookButton, keysButton, updateButton, mirrorButton, smoothButton, voiceButton, showMirror, mellotronButton;
     /** The built-in Mellotron while it's on: the FM-1's keys play it, out of this device's own sound. */
     private Mellotron mellotron;
     /** The FM-1's screen shows; and with the jaggies taken off (off: exactly as it sends it). */
@@ -164,7 +164,7 @@ public class MainActivity extends Activity {
         mm = (MidiManager) getSystemService(Context.MIDI_SERVICE); // (null where Android has no MIDI service)
         um = (android.hardware.usb.UsbManager) getSystemService(Context.USB_SERVICE);
         prefs = getSharedPreferences("mirror", MODE_PRIVATE);
-        shSpeak = prefs.getBoolean("shuttleSpeak", true);
+        shSpeak = prefs.getBoolean("voice", false);         // the Voice button: off until turned on
         try {
             look = Codec.Look.valueOf(prefs.getString("look", "COLOR"));
         } catch (IllegalArgumentException ignored) {
@@ -208,6 +208,11 @@ public class MainActivity extends Activity {
         smoothButton = button("", v -> toggleSmooth());
         labelsOf.put(smoothButton, new String[] {"Smooth"});
         bar.addView(smoothButton);
+        voiceButton = button("Voice", v -> toggleVoice());     // says what the Shuttle does out loud (off by default)
+        labelsOf.put(voiceButton, new String[] {"Voice"});
+        voiceButton.setAlpha(shSpeak ? 1f : 0.45f);
+        voiceButton.setVisibility(View.GONE);                   // shown only while a ShuttleXpress is plugged in
+        bar.addView(voiceButton);
         mellotronButton = button("", v -> soundMenu());          // one Sound menu (as the desktop's, 1.3.26)
         mellotronButton.setOnLongClickListener(v -> {
             soundMenu();
@@ -2142,6 +2147,7 @@ public class MainActivity extends Activity {
 
             @Override
             public void connected(boolean on) {
+                if (voiceButton != null) voiceButton.setVisibility(on ? View.VISIBLE : View.GONE);
                 if (on) shSay("Shuttle: " + SH_NAMES[shKnob], "Shuttle connected. " + spoken(SH_NAMES[shKnob]) + ".");
             }
         });
@@ -2248,10 +2254,7 @@ public class MainActivity extends Activity {
             String[] st = shStatus();
             shSay(st[0], st[1]);
         } else if (n == 2) {
-            shSpeak = !shSpeak;
-            prefs.edit().putBoolean("shuttleSpeak", shSpeak).apply();
-            shShow(shSpeak ? "Speech on" : "Speech off");
-            speak(shSpeak ? "Speech on" : "Speech off");
+            toggleVoice();
         } else if (n == 4) {
             if (extras.isEmpty()) {
                 shSay("Only one FM-1", "Only one F M 1");
@@ -2296,6 +2299,16 @@ public class MainActivity extends Activity {
             out.append(w).append(' ');
         }
         return out.toString().trim();
+    }
+
+    /** The Voice button (and holding Shuttle button 2): the spoken words on or off. Kept as a setting. */
+    private void toggleVoice() {
+        shSpeak = !shSpeak;
+        prefs.edit().putBoolean("voice", shSpeak).apply();
+        if (voiceButton != null) voiceButton.setAlpha(shSpeak ? 1f : 0.45f);
+        shShow(shSpeak ? "Voice on" : "Voice off");
+        if (tts != null) tts.stop();
+        if (shSpeak) speak("Voice on");
     }
 
     private void shSay(String show, String say) {
