@@ -191,6 +191,10 @@ the spyglass on the TV. Tested 2026-11-10 with SLOOP + Big Screen and an Arturia
   stick restarts, unplug the hub's cable from the stick and plug it back in.
 - **Installing:** sideload the APK (for example with the Downloader app, or `adb install`). It shows under
   **App Library › Installed on this TV**.
+- **The icon:** Fire OS 6 drew the default green Android robot for the app (its launcher took the adaptive icon,
+  which Android 7.1 can't draw). From the next release the app has plain picture icons only, and the build keeps its
+  resource file names (`android.enableResourceOptimizations=false`). The Fire TV may show its old saved picture until
+  the app is reinstalled.
 - **The remote:** **Up** goes to the buttons at the top (the one you're on turns white with a blue edge, from
   1.5.2), **◀ ▶** moves between them, **OK** presses one, **Down** goes back to the spyglass. On the
   spyglass, **OK** opens the MIDI connections and **◀ ▶** shows the next pair.
