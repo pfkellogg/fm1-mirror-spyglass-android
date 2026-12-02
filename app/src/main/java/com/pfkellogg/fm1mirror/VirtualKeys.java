@@ -11,8 +11,9 @@ import android.view.View;
 
 /**
  * A piano keyboard on the screen, for when no MIDI keyboard is plugged in: nobody waits for one. Two octaves (C3 to C5),
- * big keys. Touch plays (several fingers at once); with a TV remote, Left and Right pick a key (it's outlined in
- * yellow), OK plays it for as long as it's held, Up and Down change the octave. What it plays goes out as MIDI
+ * big keys. Touch plays (several fingers at once); with a TV remote, Left and Right step through every key, black
+ * keys too (the one picked is outlined in yellow), OK plays it for as long as it's held, Rewind and Fast-forward
+ * change the octave. What it plays goes out as MIDI
  * (note on / note off, channel 1) to `out`, the same way a real keyboard's notes go.
  */
 final class VirtualKeys extends View {
@@ -27,7 +28,7 @@ final class VirtualKeys extends View {
 
     private final Out out;
     private int base = 48;                                     // C3
-    private int cursor = 7;                                    // the white key the remote is on (C4)
+    private int cursor = 12;                                   // the key the remote is on, in semitones from `base` (C4)
     private final boolean[] down = new boolean[128];
     private final android.util.SparseIntArray fingers = new android.util.SparseIntArray();
     private int remoteNote = -1;
@@ -117,18 +118,18 @@ final class VirtualKeys extends View {
     public boolean onKeyDown(int code, KeyEvent e) {
         switch (code) {
             case KeyEvent.KEYCODE_DPAD_LEFT:
-                if (cursor > 0) cursor--;
+                if (cursor > 0) cursor--;                      // every key: black ones too
                 invalidate();
                 return true;
             case KeyEvent.KEYCODE_DPAD_RIGHT:
-                if (cursor < WHITE_KEYS - 1) cursor++;
+                if (cursor < 24) cursor++;
                 invalidate();
                 return true;
             case KeyEvent.KEYCODE_DPAD_CENTER:
             case KeyEvent.KEYCODE_ENTER:
             case KeyEvent.KEYCODE_BUTTON_A:
                 if (e.getRepeatCount() == 0 && remoteNote < 0) {
-                    remoteNote = whiteNote(cursor);
+                    remoteNote = base + cursor;
                     send(0x90, remoteNote, 96);
                 }
                 return true;
@@ -196,8 +197,18 @@ final class VirtualKeys extends View {
             p.setColor(down[n] ? YELLOW : 0xff1a1a1a);
             c.drawRoundRect(r, 6, 6, p);
         }
-        if (isFocused()) {                                     // the remote's key
-            r.set(x0 + cursor * w + 4, top + 4, x0 + (cursor + 1) * w - 4, top + h - 4);
+        if (isFocused()) {                                     // the remote's key: a white one, or a black one
+            int oct = cursor / 12, pc = cursor % 12, wi = -1;
+            for (int k = 0; k < 7; k++) if (WHITE[k] == pc) wi = k;
+            if (wi >= 0) {
+                int i = oct * 7 + wi;
+                r.set(x0 + i * w + 4, top + 4, x0 + (i + 1) * w - 4, top + h - 4);
+            } else {
+                int left = 0;                                  // the white key just below it
+                for (int k = 0; k < 7; k++) if (WHITE[k] == pc - 1) left = k;
+                float cx = x0 + (oct * 7 + left + 1) * w;
+                r.set(cx - w * 0.3f - 2, top + 2, cx + w * 0.3f + 2, top + h * 0.6f + 2);
+            }
             p.setStyle(Paint.Style.STROKE);
             p.setStrokeWidth(8);
             p.setColor(YELLOW);
