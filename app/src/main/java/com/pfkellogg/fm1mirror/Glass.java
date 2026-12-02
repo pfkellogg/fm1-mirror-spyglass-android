@@ -43,6 +43,14 @@ final class Glass extends FrameLayout {
     /** The pair on show (MainActivity sets it): its keyboard's name for the header with several pairs (null with
      * one), and whether the FM-1 plays it (then the header and the wave are the FM-1's). */
     private String pairName;
+    /** The header's first line, the keyboard playing ("Keystation 49 MK3", "FM-1's own keys", "Keyboard on the screen"),
+     *  and what plays when it isn't the FM-1 or a Mellotron sound ("AIK Piano · Rick's flavor"); MainActivity sets them. */
+    private volatile String keyboardLine, synthLine;
+
+    void setHeader(String keyboard, String synth) {
+        keyboardLine = keyboard;
+        synthLine = synth;
+    }
     private boolean fm1Plays;
     private final java.util.function.Supplier<String> fm1Said;
     private final Runnable onSwitch;
@@ -390,14 +398,16 @@ final class Glass extends FrameLayout {
             // The header: the sound the FM-1 says it's playing ("T1 FM6 PIANO 1"), else "FM-1" while its sound is
             // heard, else a Program Change's sound name.
             String said = fm1Said.get(), s = null;
-            if (fm1Plays) s = said != null ? said : hearing() ? "FM-1" : null;
+            if (fm1Plays) s = said != null ? "FM-1 \u00b7 " + said : hearing() ? "FM-1" : null;
             if (s == null) s = played.sound();
-            // The Mellotron on: who plays what ("FM-1 → Mellotron flute"), and the waveform keeps moving with it.
+            // The Mellotron on: its sound ("AIK Grand Piano · Adaptive"), and the waveform keeps moving with it.
             Mellotron mel = Mellotron.active;
-            if (mel != null && fm1Plays) s = "FM-1 \u2192 " + Mellotron.labelOf(mel.sound);
+            if (mel != null && fm1Plays) s = Mellotron.labelOf(mel.sound);
             if (mel != null && wave && mel.sounding()) invalidate();
-            // With several pairs, the header says whose: "Keystation 49 MK3 · T1 FM6 TINE EP".
-            if (pairName != null) s = s == null ? pairName : pairName + " \u00b7 " + s;
+            if (synthLine != null) s = synthLine;
+            // Two lines: the keyboard, then the synth ("Keystation 49 MK3" / "♪ AIK Grand Piano · Adaptive").
+            String kb = keyboardLine;
+            if (s != null) s = kb == null ? "\u266a  " + s : kb + "\n\u266a  " + s;
             if (!soundOn) s = null;
             if (s == null ? sound != null : !s.equals(sound)) {
                 sound = s;
@@ -636,7 +646,7 @@ final class Glass extends FrameLayout {
         if (shownNotes == null) { // nothing played: the empty staves, and the hint where a note's details go
             label(c, detail, cx, cy + d * 0.365f, Math.max(12 * density, d * 0.055f), d * 0.54f, Color.WHITE);
         } else {
-            label(c, name, cx, cy - d * 0.215f, shownChord != null ? d * 0.10f : d * 0.115f, d * 0.72f, Color.WHITE);
+            label(c, name, cx, cy - d * 0.13f, shownChord != null ? d * 0.10f : d * 0.115f, d * 0.72f, Color.WHITE);
             label(c, detail, cx, cy + d * 0.365f, Math.max(12 * density, d * 0.055f), d * 0.54f, Color.WHITE);
         }
         if (wave) {
@@ -696,20 +706,28 @@ final class Glass extends FrameLayout {
     /** The sound's name: warm gold letters, a little spaced, on a rounded band of dark smoked glass with a thin
      *  brass edge (the rim's) and a soft shine on its upper half (as FM-1 Big Screen on a computer). */
     private void soundBand(Canvas c, String s, float x, float y, float d) {
-        String t = "\u266a  " + s;
-        float size = Math.max(12 * density, d * 0.06f), room = d * 0.5f;
-        soundText.setLetterSpacing(0.06f);
-        soundText.setTextSize(size);
-        float w = soundText.measureText(t);
-        if (w > room) {
-            size *= room / w;
+        String[] lines = (s.startsWith("\u266a") || s.contains("\n") ? s : "\u266a  " + s).split("\n");
+        // Inside the glass: its bottom just above the note's name, as big as the glass is wide where it sits.
+        float cy = y + d * 0.325f, inner = d * 0.45f, bottom = cy - d * 0.18f;
+        float size = Math.max(10 * density, d * 0.085f), w = 0, lineH = 0, h = 0, bw = 0;
+        soundText.setLetterSpacing(0.04f);
+        Paint.FontMetrics m = null;
+        for (int it = 0; it < 40; it++) {
             soundText.setTextSize(size);
-            w = soundText.measureText(t);
+            w = 0;
+            for (String l : lines) w = Math.max(w, soundText.measureText(l));
+            m = soundText.getFontMetrics();
+            lineH = m.descent - m.ascent;
+            h = lineH * lines.length + size * 0.4f;
+            bw = w + size * 1.2f;
+            float top = cy - bottom + h;                                    // how far above the centre its top is
+            float half = top < inner ? (float) Math.sqrt(inner * inner - top * top) - d * 0.015f : 0;
+            if (bw / 2 <= half || size <= 8 * density) break;
+            size *= 0.95f;
         }
-        Paint.FontMetrics m = soundText.getFontMetrics();
-        float h = (m.descent - m.ascent) + size * 0.5f, bw = w + size * 1.4f;
+        y = bottom - h / 2;
         r.set(x - bw / 2, y - h / 2, x + bw / 2, y + h / 2);
-        float rr = h / 2;
+        float rr = Math.min(h / 2, size);
         band.setStyle(Paint.Style.FILL);
         band.setColor(Color.argb(90, 0, 0, 0));                      // its shadow
         r.offset(0, 2 * density);
@@ -724,13 +742,15 @@ final class Glass extends FrameLayout {
         band.setStrokeWidth(1.25f * density);
         band.setColor(BRASS_LIGHT);
         c.drawRoundRect(r, rr, rr, band);
-        float base = y - (m.ascent + m.descent) / 2;
         soundText.setTextAlign(Paint.Align.CENTER);
-        soundText.setColor(Color.argb(200, 0, 0, 0));
-        c.drawText(t, x, base + density, soundText);                      // its shadow
-        soundText.setColor(SOUND);
-        c.drawText(t, x + 0.45f * density, base, soundText);              // (twice, a hair apart: a touch bolder)
-        c.drawText(t, x, base, soundText);
+        for (int i = 0; i < lines.length; i++) {
+            float base = y - lineH * lines.length / 2 + lineH * i - m.ascent;
+            soundText.setColor(Color.argb(200, 0, 0, 0));
+            c.drawText(lines[i], x, base + density, soundText);               // its shadow
+            soundText.setColor(SOUND);
+            c.drawText(lines[i], x + 0.45f * density, base, soundText);       // (twice, a hair apart: a touch bolder)
+            c.drawText(lines[i], x, base, soundText);
+        }
     }
 
     private void lens(Canvas c, float cx, float cy, float d) {

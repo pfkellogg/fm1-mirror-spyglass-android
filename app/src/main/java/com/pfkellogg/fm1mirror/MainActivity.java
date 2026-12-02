@@ -1161,14 +1161,14 @@ public class MainActivity extends Activity {
         Played p = in == null ? null : inputs.played(in);
         // The header says whose with several pairs, and "Piano" when the built-in piano plays (not the FM-1).
         String name = many && in != null ? shortName(in) : null;
-        // the AIK Piano playing (picked, or by itself with no synth here): it says so, with its flavor
+        // the AIK Piano playing (picked, or by itself with no synth here): the header's synth line says so, with its flavor
         boolean piano = r != null && ((r.to.contains(Inputs.PIANO) && !r.to.contains(Inputs.FM1))
                 || (link == null && inputs.playingTo(r).equals(java.util.Collections.singletonList(Inputs.PIANO))));
         if (r == null && link == null && inputs.synth != null) piano = true;
-        if (piano) {
-            String aik = "AIK Piano \u00b7 " + Synth.SHORT[Synth.tuning];
-            name = name == null ? aik : name + " \u00b7 " + aik;
-        }
+        // the header's first line: the keyboard playing
+        String kb = in != null ? shortName(in) : link != null ? "FM-1's own keys" : virtualKeys != null && virtualKeys.getVisibility() == View.VISIBLE ? "Keyboard on the screen" : null;
+        glass.setHeader(kb, piano ? "AIK Piano \u00b7 " + Synth.SHORT[Synth.tuning] : null);
+        name = null;   // (the keyboard is the first line now)
         glass.showPair(p != null ? p : played, name, fm1, many);
         glass.setIdle("play a note");
         glass.setAlert(null, null);
@@ -1321,6 +1321,7 @@ public class MainActivity extends Activity {
         if (!want) virtualKeys.allOff();
         virtualKeys.setVisibility(vis);
         if (want) virtualKeys.bringToFront();
+        showPair(); // (the spyglass's first line: "Keyboard on the screen", or the keyboard)
         if (flashBox != null && flashBox.getVisibility() == View.VISIBLE) flashBox.bringToFront();
     }
 
@@ -2941,6 +2942,7 @@ public class MainActivity extends Activity {
                 hint.setTextAlign(Paint.Align.CENTER);
                 hint.setAntiAlias(true);
                 boolean piano = inputs != null;
+                if (glass != null && glass.getVisibility() == View.VISIBLE) return;   // (the spyglass's label says it)
                 float y = virtualKeys != null && virtualKeys.getVisibility() == View.VISIBLE ? getHeight() * 0.3f : getHeight() / 2f;
                 hint.setTextSize(dp(26));
                 hint.setColor(0xffffd60a);
