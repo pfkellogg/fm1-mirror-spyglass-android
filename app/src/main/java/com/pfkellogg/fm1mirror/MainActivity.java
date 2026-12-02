@@ -133,7 +133,14 @@ public class MainActivity extends Activity {
     /** An FM-1 plugged into USB that isn't linked: another app (the Lab, MIDI Bridge…) has it open. */
     private volatile boolean fm1Busy;
     private boolean drawnBusy;
-    private final Runnable flashOff = () -> { if (flashBox != null) flashBox.setVisibility(View.GONE); };
+    /** Flashes waiting their turn (two things plugged in at once: each gets its full time). */
+    private final java.util.ArrayDeque<String[]> flashes = new java.util.ArrayDeque<>();
+    private final Runnable flashOff = () -> {
+        if (flashBox == null) return;
+        flashBox.setVisibility(View.GONE);
+        String[] next = flashes.poll();
+        if (next != null) flash(next[0], next[1], next[2]);
+    };
     private volatile String build; // the Big Screen build the FM-1 runs (its updater's answer)
     private String bundled = "";   // the build this app installs
     private volatile MidiDevice ble; // held open while the FM-1 is used over Bluetooth
@@ -1242,6 +1249,10 @@ public class MainActivity extends Activity {
     /** A big notice over everything for a few seconds (and said aloud by TalkBack): something new was plugged in. */
     private void flash(String title, String name, String note) {
         if (flashBox == null) return;
+        if (flashBox.getVisibility() == View.VISIBLE) {    // one at a time
+            flashes.add(new String[] {title, name, note});
+            return;
+        }
         flashTitle.setText(title);
         flashName.setText(name);
         flashNote.setText(note);
