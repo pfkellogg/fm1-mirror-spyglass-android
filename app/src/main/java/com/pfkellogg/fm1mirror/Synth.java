@@ -27,10 +27,36 @@ final class Synth {
      * real piano: the highs a little sharp, the lows a little flat, the Railsback curve, about -35 cents at A0 and +23
      * at C8), 2 Rick's flavor (quarter-comma meantone on C, for Rick Doss, whose favorite it is: fifths a quarter of a
      * syntonic comma narrow so the major thirds are pure; sweet in C, G, D, F, B-flat; the wolf between G-sharp and
-     * E-flat). A4 at 440 in all three.
+     * E-flat), 3 Adaptive (it follows what you play, like Rick's Roland: the notes held are found as a chord and tuned
+     * pure from its root, thirds and fifths pure in every key, no wolf; the root stays where equal temperament has it, so
+     * the piano never drifts; a held note glides the few cents to its new place when the chord changes). A4 at 440.
      */
     static volatile int tuning;
-    static final String[] TUNINGS = {"Regular", "Stretched (like a piano tuner)", "Rick's flavor (quarter-comma meantone)"};
+    static final String[] TUNINGS = {"Regular", "Stretched (like a piano tuner)", "Rick's flavor (quarter-comma meantone)",
+            "Adaptive (pure in every key)"};
+
+    /** Adaptive: cents from equal temperament of a pure interval n half steps above the root (16/15, 9/8, 6/5, 5/4, 4/3,
+     *  45/32, 3/2, 8/5, 5/3, 16/9, 15/8). */
+    static final double[] JUST = {0, 11.73, 3.91, 15.64, -13.69, -1.96, -9.78, 1.96, 13.69, -15.64, -3.91, -11.73};
+    /** How much a note n half steps above a would-be root says "that's the root" (fifth, third, seventh…). */
+    private static final double[] ROOTNESS = {0, -1, 0.5, 2, 3, 0, 0, 3, 0.5, 1, 1, 1};
+
+    /** The root (0..11) of the pitch classes held, or -1 with none: the one the others fit best, the lowest on a tie. */
+    static int rootOf(boolean[] pcs, int lowest) {
+        int best = -1;
+        double bestScore = -1e9;
+        for (int k = 0; k < 12; k++) {
+            int r = (lowest + k) % 12;                          // from the lowest note up: it wins ties
+            if (lowest < 0 || !pcs[r]) continue;
+            double sc = 0;
+            for (int p = 0; p < 12; p++) if (pcs[p] && p != r) sc += ROOTNESS[(p - r + 12) % 12];
+            if (sc > bestScore) {
+                bestScore = sc;
+                best = r;
+            }
+        }
+        return best;
+    }
 
     /** The cents a note is moved from equal temperament. */
     static double cents(int note) {
@@ -59,16 +85,18 @@ final class Synth {
     private static final class Voice {
         final int note;
         final short[] data;
-        final double step;
+        final double baseStep;                                  // equal temperament
+        double cents, target;                                   // the tuning: now, and where it glides to
         final float gain;
         double pos;
         float env = 1f;
         boolean held = true, released;
 
-        Voice(int note, short[] data, double step, float gain) {
+        Voice(int note, short[] data, double baseStep, double cents, float gain) {
             this.note = note;
             this.data = data;
-            this.step = step;
+            this.baseStep = baseStep;
+            this.cents = this.target = cents;
             this.gain = gain;
         }
     }
@@ -199,6 +227,7 @@ final class Synth {
         else if (type == 0xb0 && a == 64) {
             sustain = b >= 64;
             if (!sustain) for (Voice v : voices) if (!v.held) v.released = true;
+            retune();
         } else if (type == 0xb0 && (a == 123 || a == 120)) {
             for (Voice v : voices) v.released = true;
         }
@@ -215,7 +244,28 @@ final class Synth {
         for (Voice v : voices) if (v.note == note) v.released = true;    // the same key again: the old one fades
         if (voices.size() >= VOICES) voices.remove(0);                    // the oldest goes
         float gain = (float) Math.pow(vel / 127.0, 1.6) * 0.55f;
-        voices.add(new Voice(note, samples[root], Math.pow(2, (note - root + cents(note) / 100.0) / 12.0), gain));
+        Voice nv = new Voice(note, samples[root], Math.pow(2, (note - root) / 12.0), cents(note), gain);
+        voices.add(nv);
+        retune();
+        nv.cents = nv.target;                                   // a new note starts in tune; held ones glide
+    }
+
+    /** Adaptive: the notes sounding (held or on the pedal) tuned pure from their chord's root. */
+    private void retune() {
+        if (tuning != 3) return;
+        boolean[] pcs = new boolean[12];
+        int lowest = -1, low = 999;
+        for (Voice v : voices) {
+            if (v.released) continue;
+            pcs[v.note % 12] = true;
+            if (v.note < low) {
+                low = v.note;
+                lowest = v.note % 12;
+            }
+        }
+        int r = rootOf(pcs, lowest);
+        if (r < 0) return;
+        for (Voice v : voices) if (!v.released) v.target = JUST[(v.note % 12 - r + 12) % 12];
     }
 
     private void noteOff(int note) {
@@ -224,6 +274,7 @@ final class Synth {
             v.held = false;
             if (!sustain) v.released = true;
         }
+        retune();
     }
 
     // ---- out
@@ -241,6 +292,11 @@ final class Synth {
             synchronized (this) {
                 for (int i = voices.size() - 1; i >= 0; i--) {
                     Voice v = voices.get(i);
+                    if (v.cents != v.target) {                  // a glide of about a tenth of a second
+                        v.cents += (v.target - v.cents) * 0.15;
+                        if (Math.abs(v.target - v.cents) < 0.05) v.cents = v.target;
+                    }
+                    double step = v.baseStep * Math.pow(2, v.cents / 1200.0);
                     for (int k = 0; k < BLOCK; k++) {
                         int p = (int) v.pos;
                         if (p + 1 >= v.data.length || v.env < 0.0005f) {
@@ -250,7 +306,7 @@ final class Synth {
                         float f = (float) (v.pos - p);
                         float s = v.data[p] * (1 - f) + v.data[p + 1] * f;
                         mix[k] += s * v.gain * v.env;
-                        v.pos += v.step;
+                        v.pos += step;
                         if (v.released) v.env *= fade;
                     }
                     if (v.env == 0) voices.remove(i);
