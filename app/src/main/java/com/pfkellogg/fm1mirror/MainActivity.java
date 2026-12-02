@@ -1917,7 +1917,7 @@ public class MainActivity extends Activity {
     private String soundLabel() {
         if (mellotronSound.isEmpty()) return "Sound: FM-1";              // (short: the bar has one row; the instrument
         if (Rich.ID.equals(mellotronSound)) return "Sound: Rich";        //  is in the Sound menu)
-        return "Sound: " + mellotronSound;
+        return "Sound: " + ("piano".equals(mellotronSound) ? "AIK Grand Piano" : mellotronSound);
     }
 
     /** The Sound menu: what you hear, in one tap (touch or the TV remote). FM-1 only, Rich sounds, a Mellotron; Hear
@@ -1929,7 +1929,7 @@ public class MainActivity extends Activity {
         acts.add(() -> setMellotron(""));
         for (String id : Sounds.installed(this)) {
             boolean on = id.equals(mellotronSound);
-            labels.add((on ? "✓ " : "    ") + (Rich.ID.equals(id) ? "Rich sounds" : "Mellotron " + id));
+            labels.add((on ? "✓ " : "    ") + (Rich.ID.equals(id) ? "Rich sounds" : Mellotron.nameOf(id)));
             acts.add(() -> setMellotron(id));
         }
         if (!mellotronSound.isEmpty()) {
@@ -1952,6 +1952,14 @@ public class MainActivity extends Activity {
             labels.add("Rich's instrument: " + (Rich.pick == null ? "Auto · " : "") + Gm.name(Rich.program()) + " ›");
             acts.add(this::richInstrument);
         }
+        // the AIK Piano's flavor (the built-in AIK Piano and the AIK Grand Piano sound): press to change
+        labels.add("AIK Piano flavor: " + Synth.TUNINGS[Synth.tuning] + " ›");
+        acts.add(() -> {
+            Synth.tuning = (Synth.tuning + 1) % Synth.TUNINGS.length;
+            prefs.edit().putInt("flavor", Synth.tuning).apply();
+            showPair();
+            soundMenu();
+        });
         labels.add("Get sounds…");
         acts.add(this::openSounds);
         dialog().setTitle("Sound").setItems(labels.toArray(new String[0]), (d, w) -> acts.get(w).run())

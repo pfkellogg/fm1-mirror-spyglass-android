@@ -43,6 +43,22 @@ final class Synth {
     /** How much a note n half steps above a would-be root says "that's the root" (fifth, third, seventh…). */
     private static final double[] ROOTNESS = {0, -1, 0.5, 2, 3, 0, 0, 3, 0.5, 1, 1, 1};
 
+    /** Adaptive, for any notes sounding (the AIK Grand Piano sound too): each one's cents, pure from their chord's root. */
+    static double[] adaptive(int[] notes) {
+        double[] out = new double[notes.length];
+        if (notes.length == 0) return out;
+        boolean[] pcs = new boolean[12];
+        int low = 999;
+        for (int n : notes) {
+            pcs[n % 12] = true;
+            low = Math.min(low, n);
+        }
+        int r = rootOf(pcs, low % 12);
+        if (r < 0) r = low % 12;
+        for (int i = 0; i < notes.length; i++) out[i] = JUST[(notes[i] % 12 - r + 12) % 12];
+        return out;
+    }
+
     /** The root (0..11) of the pitch classes held, or -1 with none: the one the others fit best, the lowest on a tie. */
     static int rootOf(boolean[] pcs, int lowest) {
         int best = -1;

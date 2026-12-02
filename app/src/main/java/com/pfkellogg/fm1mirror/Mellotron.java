@@ -67,6 +67,8 @@ final class Mellotron {
         double pos, t;
         float env, target = 1f;
         boolean released;
+        /** The AIK Grand Piano: tuned by the AIK Piano's flavor (cents now, and where it glides to). */
+        double cents, centsTo;
 
         Voice(int key, short[] data, double wowPhase, double flutterPhase) {
             this.key = key;
@@ -376,7 +378,37 @@ final class Mellotron {
         if (s == null) return;
         for (Voice v : voices) if (v.key == key) v.released = true;      // the same key again: its strip starts over
         if (voices.size() >= VOICES) voices.remove(0);
-        voices.add(new Voice(key, s, random.nextDouble() * 2 * Math.PI, random.nextDouble() * 2 * Math.PI));
+        Voice nv = new Voice(key, s, random.nextDouble() * 2 * Math.PI, random.nextDouble() * 2 * Math.PI);
+        if (tuned()) nv.cents = nv.centsTo = Synth.cents(key);
+        voices.add(nv);
+        retune();
+        nv.cents = nv.centsTo;                                            // a new note starts in tune; held ones glide
+    }
+
+    /** A sound's name as people read it: "piano" is the AIK Grand Piano, the others "Mellotron flute". */
+    static String nameOf(String id) {
+        return "piano".equals(id) ? "AIK Grand Piano" : "Mellotron " + id;
+    }
+
+    /** For the spyglass: the name, and the AIK Grand Piano's flavor ("AIK Grand Piano · Rick's flavor"). */
+    static String labelOf(String id) {
+        return "piano".equals(id) ? "AIK Grand Piano \u00b7 " + Synth.SHORT[Synth.tuning] : nameOf(id);
+    }
+
+    /** The AIK Grand Piano follows the AIK Piano's flavor (Regular, Stretched, Rick's flavor, Adaptive). */
+    private boolean tuned() {
+        return "piano".equals(sound);
+    }
+
+    /** Adaptive: the notes sounding tuned pure from their chord's root. */
+    private void retune() {
+        if (!tuned() || Synth.tuning != 3) return;
+        List<Voice> on = new ArrayList<>();
+        for (Voice v : voices) if (!v.released) on.add(v);
+        int[] keys = new int[on.size()];
+        for (int i = 0; i < keys.length; i++) keys[i] = on.get(i).key;
+        double[] c = Synth.adaptive(keys);
+        for (int i = 0; i < keys.length; i++) on.get(i).centsTo = c[i];
     }
 
     private void noteOff(int note) {
@@ -386,6 +418,7 @@ final class Mellotron {
         }
         int key = fold(note);
         for (Voice v : voices) if (v.key == key) v.released = true;
+        retune();
     }
 
     synchronized void allOff() {
@@ -492,6 +525,11 @@ final class Mellotron {
                     float env = v.env, target = v.target;
                     final boolean rel = v.released;
                     boolean done = false;
+                    if (v.cents != v.centsTo) {                                   // a glide of about a tenth of a second
+                        v.cents += (v.centsTo - v.cents) * 0.15;
+                        if (Math.abs(v.centsTo - v.cents) < 0.05) v.cents = v.centsTo;
+                    }
+                    final double vstep = v.cents == 0 ? step : step * Math.pow(2, v.cents / 1200.0);
                     for (int k = 0; k < BLOCK; k++) {
                         int p = (int) pos;
                         if (p >= last) {
@@ -509,7 +547,7 @@ final class Mellotron {
                         }
                         float f = (float) (pos - p), a = d[p];
                         mix[k] += (a + (d[p + 1] - a) * f) * env;
-                        pos += step;
+                        pos += vstep;
                     }
                     v.pos = pos;
                     v.env = env;

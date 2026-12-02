@@ -394,7 +394,7 @@ final class Glass extends FrameLayout {
             if (s == null) s = played.sound();
             // The Mellotron on: who plays what ("FM-1 → Mellotron flute"), and the waveform keeps moving with it.
             Mellotron mel = Mellotron.active;
-            if (mel != null && fm1Plays) s = "FM-1 \u2192 Mellotron " + mel.sound;
+            if (mel != null && fm1Plays) s = "FM-1 \u2192 " + Mellotron.labelOf(mel.sound);
             if (mel != null && wave && mel.sounding()) invalidate();
             // With several pairs, the header says whose: "Keystation 49 MK3 · T1 FM6 TINE EP".
             if (pairName != null) s = s == null ? pairName : pairName + " \u00b7 " + s;
