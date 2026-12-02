@@ -125,6 +125,15 @@ public class MainActivity extends Activity {
     /** Something was plugged in: look for the FM-1 at once. */
     private volatile boolean rescan;
     private Glass glass;
+    /** The keyboard on the screen (no MIDI keyboard here), and the flash that says something new was plugged in. */
+    private VirtualKeys virtualKeys;
+    private LinearLayout flashBox;
+    private TextView flashTitle, flashName, flashNote;
+    private long startedAt;
+    /** An FM-1 plugged into USB that isn't linked: another app (the Lab, MIDI Bridge…) has it open. */
+    private volatile boolean fm1Busy;
+    private boolean drawnBusy;
+    private final Runnable flashOff = () -> { if (flashBox != null) flashBox.setVisibility(View.GONE); };
     private volatile String build; // the Big Screen build the FM-1 runs (its updater's answer)
     private String bundled = "";   // the build this app installs
     private volatile MidiDevice ble; // held open while the FM-1 is used over Bluetooth
@@ -336,6 +345,36 @@ public class MainActivity extends Activity {
         panelScroll.addView(panel);
         stage.addView(panelScroll, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         root.addView(stage, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
+        // No MIDI keyboard (and no FM-1 with its own keys): a keyboard on the screen, so nobody waits for one
+        virtualKeys = new VirtualKeys(this, m -> {
+            played.keys.feed(m, 0, m.length);
+            if (inputs != null) inputs.virtual(route(), m);
+        });
+        virtualKeys.setPadding(dp(16), dp(8), dp(16), dp(16));
+        virtualKeys.setVisibility(View.GONE);
+        stage.addView(virtualKeys, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, android.view.Gravity.BOTTOM));
+        stage.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+            int want = Math.max(dp(110), (b - t) * 3 / 10);
+            if (virtualKeys.getLayoutParams().height != want) {
+                virtualKeys.getLayoutParams().height = want;
+                virtualKeys.post(virtualKeys::requestLayout);
+            }
+        });
+        flashBox = new LinearLayout(this);
+        flashBox.setOrientation(LinearLayout.VERTICAL);
+        flashBox.setGravity(android.view.Gravity.CENTER);
+        flashBox.setBackgroundColor(0xf0000000);
+        flashBox.setVisibility(View.GONE);
+        flashTitle = text("", 44, 0xffffd60a);
+        flashTitle.setGravity(android.view.Gravity.CENTER);
+        flashName = text("", 34, TEXT);
+        flashName.setGravity(android.view.Gravity.CENTER);
+        flashNote = text("", 22, DIM);
+        flashNote.setGravity(android.view.Gravity.CENTER);
+        flashBox.addView(flashTitle);
+        flashBox.addView(flashName);
+        flashBox.addView(flashNote);
+        stage.addView(flashBox, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         // Big Knobs over the screen's empty sides (they take no room from it); Key Lights, a slim strip under it
         knobsView = new Panel.PanelView(this, this::sendPanel);
         knobsView.asOverlay();
@@ -396,6 +435,8 @@ public class MainActivity extends Activity {
                 }
             }, Fm1Port.callbacks());
             inputs = new Inputs(mm, () -> runOnUiThread(this::showPair));
+            inputs.onNewSynth = this::newSynth;
+            inputs.onNewKeyboard = n -> flash("New MIDI keyboard found", shortName(n), "It plays now");
             loadRoutes();
             pianoIfWanted();
             current = prefs.getInt("current", 0);
@@ -406,6 +447,7 @@ public class MainActivity extends Activity {
     protected void onStart() {
         super.onStart();
         behind = false;
+        startedAt = System.currentTimeMillis();
         Background.stop(this);
         if (!running) { // (still running when it played on in the background)
             running = true;
@@ -671,6 +713,8 @@ public class MainActivity extends Activity {
             }
             // The pairs (Inputs) hear about the FM-1 coming and going: "FM-1" under TO plays it through this link.
             if (l != told) {
+                if (told == null && l != null && System.currentTimeMillis() - startedAt > 4000)
+                    main.post(() -> flash("New hardware synth found", "FM-1", "Its screen shows here, and your keyboard plays it"));
                 told = l;
                 final Fm1Port now1 = l;
                 main.post(() -> {
@@ -1107,7 +1151,7 @@ public class MainActivity extends Activity {
         Played p = in == null ? null : inputs.played(in);
         // The header says whose with several pairs, and "Piano" when the built-in piano plays (not the FM-1).
         String name = many && in != null ? shortName(in) : null;
-        if (r != null && r.to.contains(Inputs.PIANO) && !r.to.contains(Inputs.FM1)) name = name == null ? "Piano" : name + " \u00b7 Piano";
+        if (r != null && r.to.contains(Inputs.PIANO) && !r.to.contains(Inputs.FM1)) name = name == null ? "AIK Piano" : name + " \u00b7 AIK Piano";
         glass.showPair(p != null ? p : played, name, fm1, many);
         glass.setIdle("play a note");
         glass.setAlert(null, null);
@@ -1174,7 +1218,7 @@ public class MainActivity extends Activity {
             for (String to : tos) {
                 if (to.equals(from)) continue;
                 android.widget.CheckBox t = new android.widget.CheckBox(this);
-                t.setText(to.equals(Inputs.FM1) ? "FM-1 (this app's FM-1)" : to.equals(Inputs.PIANO) ? "Piano (built in: this device's speakers)" : to);
+                t.setText(to.equals(Inputs.FM1) ? "FM-1 (this app's FM-1)" : to.equals(Inputs.PIANO) ? "AIK Piano (built in: this device's speakers)" : to);
                 t.setChecked(pair.to.contains(to));
                 LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
                 lp.leftMargin = dp(28);
@@ -1195,16 +1239,51 @@ public class MainActivity extends Activity {
         list.addView(c);
     }
 
-    /** The built-in piano, started the first time a pair plays it. */
+    /** A big notice over everything for a few seconds (and said aloud by TalkBack): something new was plugged in. */
+    private void flash(String title, String name, String note) {
+        if (flashBox == null) return;
+        flashTitle.setText(title);
+        flashName.setText(name);
+        flashNote.setText(note);
+        flashBox.setVisibility(View.VISIBLE);
+        flashBox.bringToFront();
+        flashBox.announceForAccessibility(title + ": " + name + ". " + note);
+        main.removeCallbacks(flashOff);
+        main.postDelayed(flashOff, 4000);
+    }
+
+    /** A hardware synth plugged into USB: every keyboard plays it from now on (it's ticked under TO), and the flash says so. */
+    private void newSynth(String name) {
+        if (inputs == null) return;
+        if (inputs.routes.isEmpty()) {
+            Inputs.Route r = new Inputs.Route();
+            r.to.add(Inputs.FM1);
+            inputs.routes.add(r);
+        }
+        for (Inputs.Route r : inputs.routes) r.to.add(name);
+        saveRoutes();
+        inputs.apply();
+        flash("New hardware synth found", shortName(name), "Added: your keyboard plays it now (MIDI… to change)");
+    }
+
+    /** The keyboard on the screen shows while there's no MIDI keyboard and no FM-1 (whose own keys play). */
+    private void showVirtualKeys() {
+        if (virtualKeys == null) return;
+        boolean want = inputs != null && link == null && installer == null && inputs.froms().isEmpty();
+        int vis = want ? View.VISIBLE : View.GONE;
+        if (virtualKeys.getVisibility() == vis) return;
+        if (!want) virtualKeys.allOff();
+        virtualKeys.setVisibility(vis);
+        if (want) virtualKeys.bringToFront();
+        if (flashBox != null && flashBox.getVisibility() == View.VISIBLE) flashBox.bringToFront();
+    }
+
+    /** The built-in AIK Piano: always ready, so with no hardware synth the keys play it at once (nobody waits). */
     private void pianoIfWanted() {
         if (inputs == null || inputs.synth != null) return;
-        for (Inputs.Route r : inputs.routes)
-            if (r.to.contains(Inputs.PIANO)) {
-                Synth s = new Synth();
-                s.start(this);
-                inputs.synth = s;
-                return;
-            }
+        Synth s = new Synth();
+        s.start(this);
+        inputs.synth = s;
     }
 
     private void midiChanged(LinearLayout list) {
@@ -1374,6 +1453,17 @@ public class MainActivity extends Activity {
         public void run() {
             showKeys();
             update();
+            showVirtualKeys();
+            if (flashBox.getVisibility() == View.VISIBLE && stage.getChildAt(stage.getChildCount() - 1) != flashBox) flashBox.bringToFront();
+            boolean busy = false;
+            if (link == null && mm != null && System.currentTimeMillis() - startedAt > 6000)
+                for (MidiDeviceInfo i : mm.getDevices())
+                    if (i.getType() == MidiDeviceInfo.TYPE_USB && Codec.isFm1(Inputs.name(i))) busy = true;
+            fm1Busy = busy;
+            if (busy != drawnBusy) {
+                drawnBusy = busy;
+                screen.invalidate();
+            }
             showLink();
             if (stale() != drawnStale) showPanel(); // (the older Big Screen found, or a new link)
             checkNewFirmware();
@@ -1548,7 +1638,9 @@ public class MainActivity extends Activity {
     private String need() {
         Fm1Port l = link;
         // No FM-1 with the spyglass on: no panel in the way, the spyglass goes on with whatever MIDI there is.
-        if (l == null && glass != null) return null;
+        // No FM-1: nobody waits. The built-in AIK Piano plays (and the keyboard on the screen, with no MIDI keyboard);
+        // a synth plugged in later is found at once. (With no MIDI service there's no piano: the old page still says what to do.)
+        if (l == null && (glass != null || inputs != null)) return null;
         if (l == null) return "plug:" + (bleOff ? "off" : "") + (bleOther != null ? "busy" : ""); // the panel redraws when Bluetooth changes
         // The FM-1 only sends what changes, so a still screen is quiet: once it has come, keep it.
         if (screenSince(opened)) return null;
@@ -2791,7 +2883,18 @@ public class MainActivity extends Activity {
                 hint.setTextSize(dp(20));
                 hint.setTextAlign(Paint.Align.CENTER);
                 hint.setAntiAlias(true);
-                canvas.drawText("No FM-1 yet: plug it into this tablet", getWidth() / 2f, getHeight() / 2f, hint);
+                boolean piano = inputs != null;
+                float y = virtualKeys != null && virtualKeys.getVisibility() == View.VISIBLE ? getHeight() * 0.3f : getHeight() / 2f;
+                hint.setTextSize(dp(26));
+                hint.setColor(0xffffd60a);
+                canvas.drawText(piano ? "Playing the built-in AIK Piano" : "No FM-1 yet: plug it in", getWidth() / 2f, y, hint);
+                hint.setTextSize(dp(18));
+                hint.setColor(0xffb0b0b0);
+                canvas.drawText(piano ? "Plug in an FM-1 or any USB synth: it's found at once" : "It's found at once", getWidth() / 2f, y + dp(40), hint);
+                if (fm1Busy) {
+                    hint.setColor(0xffff8a65);
+                    canvas.drawText("An FM-1 is plugged in, but another app has it open: close that app", getWidth() / 2f, y + dp(80), hint);
+                }
                 return;
             }
             if (sideBySideNow()) {

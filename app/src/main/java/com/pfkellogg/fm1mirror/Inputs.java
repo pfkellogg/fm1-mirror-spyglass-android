@@ -49,6 +49,12 @@ final class Inputs {
     /** Where FM-1 Big Screen's link sends (null while there's no FM-1), and the device it has open (skipped here). */
     volatile java.util.function.Consumer<byte[]> fm1Out;
     volatile int fm1Id = -1;
+    /** Told (on the UI thread) the name of a hardware synth just plugged into USB: one that takes MIDI in and isn't an FM-1 or a keyboard. */
+    volatile java.util.function.Consumer<String> onNewSynth;
+    /** Told the name of a MIDI keyboard just plugged in (a device that sends MIDI and isn't a synth). */
+    volatile java.util.function.Consumer<String> onNewKeyboard;
+    /** The devices already here (by name): only one plugged in after that is "new". */
+    private final Set<String> present = new java.util.HashSet<>();
 
     private final MidiManager mm;
     private final Runnable changed;
@@ -103,16 +109,37 @@ final class Inputs {
     private final MidiManager.DeviceCallback watch = new MidiManager.DeviceCallback() {
         @Override
         public void onDeviceAdded(MidiDeviceInfo info) {
+            String n = name(info);
+            boolean fresh = present.add(n);
             consider(info);
+            java.util.function.Consumer<String> tell = onNewSynth;
+            if (fresh && tell != null && isSynth(info)) tell.accept(n);
+            java.util.function.Consumer<String> kb = onNewKeyboard;
+            if (fresh && kb != null && !isSynth(info) && !isSelf(info) && info.getOutputPortCount() > 0 && !isFm1(n.toLowerCase(Locale.US))
+                    && info.getType() != MidiDeviceInfo.TYPE_VIRTUAL) kb.accept(n);
         }
 
         @Override
         public void onDeviceRemoved(MidiDeviceInfo info) {
+            present.remove(name(info));
             Dev d = open.remove(info.getId());
             if (d != null) d.close();
             apply();
         }
     };
+
+    /** Controllers: keyboards and pads that only send (their names), never called a synth. */
+    private static final String[] CONTROLLERS = {"minilab", "keystation", "launchkey", "launchpad", "oxygen", "keystep", "keylab", "nektar", "impact",
+            "mpk", "midiplus", "kontrol", "controller", "shuttle", "pad"};
+
+    /** A hardware synth: a USB device that takes MIDI in, not an FM-1 (the link has that) nor a controller. */
+    static boolean isSynth(MidiDeviceInfo i) {
+        if (i.getType() != MidiDeviceInfo.TYPE_USB || i.getInputPortCount() == 0 || isSelf(i)) return false;
+        String n = name(i).toLowerCase(Locale.US);
+        if (isFm1(n)) return false;
+        for (String c : CONTROLLERS) if (n.contains(c)) return false;
+        return true;
+    }
 
     Inputs(MidiManager mm, Runnable changed) {
         this.mm = mm;
@@ -144,6 +171,7 @@ final class Inputs {
     };
 
     void start() {
+        for (MidiDeviceInfo i : mm.getDevices()) present.add(name(i));
         mm.registerDeviceCallback(watch, ui);
         for (MidiDeviceInfo i : mm.getDevices()) consider(i);
         ui.post(greet);
@@ -226,6 +254,7 @@ final class Inputs {
     List<String> playingTo(Route r) {
         List<String> n = new ArrayList<>();
         for (String t : r.to) if (sinks.containsKey(t) || (t.equals(FM1) && fm1Out != null) || (t.equals(PIANO) && synth != null)) n.add(t);
+        if (n.isEmpty() && synth != null) n.add(PIANO);   // (nothing else here: the built-in piano plays)
         return n;
     }
 
@@ -316,20 +345,24 @@ final class Inputs {
             if (MainActivity.fm1Down) toFm1 = Mellotron.withoutNotes(m); // (FM-1 light lit: the notes go to the FM-1 too)
         }
         byte[] one = null;
+        boolean heard = false;   // something played it: a synth, the FM-1 or the piano
         for (String t : to) {
             if (t.equals(from)) continue;
             if (t.equals(PIANO)) {
                 Synth p = synth;
                 if (p != null) p.midi(m);
+                heard |= p != null;
                 continue;
             }
             if (t.equals(FM1)) {
                 java.util.function.Consumer<byte[]> out = fm1Out;
                 if (out != null && toFm1.length > 0) out.accept(toFm1.clone());   // (FM-1 Big Screen puts it on the FM-1's channel)
+                heard |= out != null;
                 continue;
             }
             MidiInputPort in = sinks.get(t);
             if (in == null) continue;
+            heard = true;
             byte[] out = m;
             if (isFm1(t)) {
                 if (toFm1.length == 0) continue;
@@ -347,6 +380,15 @@ final class Inputs {
             } catch (IOException ignored) {
             }
         }
+        // No hardware synth here: don't wait for one, the built-in AIK Piano plays.
+        Synth p = synth;
+        if (!heard && p != null) p.midi(m);
+    }
+
+    /** The keyboard on the screen: plays what `r` plays (the FM-1, or the built-in piano when there's nothing else). */
+    void virtual(Route r, byte[] m) {
+        Set<String> to = r != null && !r.to.isEmpty() ? r.to : Collections.singleton(FM1);
+        forward("Keyboard on the screen", to, m, 0, m.length);
     }
 
     private static void notesOff(MidiInputPort in) {
