@@ -22,6 +22,32 @@ import java.util.List;
  * pitched up or down, as loud as it was hit; the sustain pedal holds, a key let go fades out. Up to 32 at once.
  */
 final class Synth {
+    /**
+     * How the piano is tuned (for Rick Doss, who tunes by ear): 0 Equal (today's), 1 Stretched (as a piano tuner
+     * leaves a real piano: the highs a little sharp, the lows a little flat, the Railsback curve, about -35 cents at
+     * A0 and +23 at C8), 2 Quarter-comma meantone on C (pure major thirds, fifths a quarter of a syntonic comma
+     * narrow: sweet in C, G, D, F, B-flat; the wolf between G-sharp and E-flat), A4 at 440 in all three.
+     */
+    static volatile int tuning;
+    static final String[] TUNINGS = {"Equal", "Stretched (like a piano tuner)", "Quarter-comma meantone (C)"};
+
+    /** The cents a note is moved from equal temperament. */
+    static double cents(int note) {
+        switch (tuning) {
+            case 1: {
+                double d = (note - 69) / 12.0;                  // octaves from A4
+                return 2.2 * d * Math.abs(d);
+            }
+            case 2: {
+                // fifths from C: C G D A E B F# C# G#, and F Bb Eb the other way; each fifth 3.42 cents narrow
+                int[] fifths = {0, 7, 2, -3, 4, -1, 6, 1, 8, 3, -2, 5};
+                return -3.4215 * fifths[note % 12] + 3.4215 * 3;   // A (3 fifths up) back to 440
+            }
+            default:
+                return 0;
+        }
+    }
+
     private static final int RATE = 44100, VOICES = 32, BLOCK = 256;
     private static final String[] NAMES = {"C", "Ds", "Fs", "A"};
 
@@ -193,7 +219,7 @@ final class Synth {
         for (Voice v : voices) if (v.note == note) v.released = true;    // the same key again: the old one fades
         if (voices.size() >= VOICES) voices.remove(0);                    // the oldest goes
         float gain = (float) Math.pow(vel / 127.0, 1.6) * 0.55f;
-        voices.add(new Voice(note, samples[root], Math.pow(2, (note - root) / 12.0), gain));
+        voices.add(new Voice(note, samples[root], Math.pow(2, (note - root + cents(note) / 100.0) / 12.0), gain));
     }
 
     private void noteOff(int note) {
