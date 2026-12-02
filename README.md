@@ -36,6 +36,19 @@ On the other end, my app catches the screen and makes it readable: as big as you
 high-contrast colours if you want, with the spyglass for notes and chords beside it. FM-1 Big Screen runs on Mac, Windows,
 Linux and Android, and iPhone and iPad are coming.
 
+### The Lookout (new in 1.6.22)
+
+**Nobody waits.** Open the app with nothing plugged in and it plays at once:
+
+- **No synth?** The built-in **AIK Piano** plays what your keyboard plays, out of this device's speakers (on a Fire TV,
+  the TV's). It's a grand piano inside the app: the Salamander Grand Piano, the same recordings as our free FM-1 piano AIK GRAND.
+- **No MIDI keyboard?** A **keyboard on the screen** (two octaves, black keys too): touch it, or with a TV remote press
+  Left and Right to pick a key (it's outlined in yellow) and OK to play it; Rewind and Fast-forward change the octave.
+- **The Lookout:** the app keeps watching. Plug in an **FM-1** or **any USB synth** and a big **"New hardware synth found"**
+  fills the screen for a few seconds; the synth is added to what your keyboard plays (MIDI… to change). Plug in a
+  keyboard and **"New MIDI keyboard found"** says so, and the keyboard on the screen steps aside.
+- If an FM-1 is plugged in but another app has it open, the screen says so (Android lets one app at a time use it).
+
 ## Download
 
 **Two versions: Basic and Max.** From 1.6.11. Pick one; either can be swapped for the other later (it installs over it).
@@ -121,7 +134,7 @@ Open firmware, and **Recovery & force update › Restore original V15** the firm
   it works like [MIDI Spyglass](https://github.com/pfkellogg/midi-spyglass): tap **MIDI** (or the spyglass's
   dial) for the connections, in pairs. Tick a keyboard (FROM), and under it what it plays (TO):
   - **FM-1**: this app's FM-1 (ticked for a new keyboard; your old Keys choice becomes the first pair).
-  - **Piano (built in)**, from 1.5.1: a grand piano inside the app (the Salamander Grand Piano), out of the
+  - **AIK Piano (built in)**, from 1.5.1 (called Piano until 1.6.22; with no synth here it plays by itself, see The Lookout): a grand piano inside the app (the Salamander Grand Piano), out of the
     tablet's or TV's speakers. It follows how hard you play and the sustain pedal. For when there's no FM-1,
     or to play both.
   - Other MIDI devices and apps, such as Synth Spyglass's "Mac (Wi-Fi)".
