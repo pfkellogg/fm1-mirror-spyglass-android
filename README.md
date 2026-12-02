@@ -46,10 +46,15 @@ Linux and Android, and iPhone and iPad are coming.
   Left and Right to pick a key (it's outlined in yellow) and OK to play it; Rewind and Fast-forward change the octave.
 - **An FM-1 but no MIDI keyboard?** **Lights** comes on by itself: the FM-1's own keys, under its screen, light up blue
   as you play them (Big Screen firmwares with Key Lights). It goes off again when a keyboard is plugged in, unless you set it yourself.
-- **Three AIK Piano flavors** (MIDI… › **AIK Piano: … (change)**; remembered):
+- **Four AIK Piano flavors** (the **Sound** menu › **AIK Piano flavor: … ›**, or MIDI… › **AIK Piano: … (change)**; remembered). They tune the built-in **AIK Piano** and the **AIK Grand Piano** sound
+  (the Sound menu's piano, which plays with the FM-1), and the spyglass says which ("AIK Piano · Rick's flavor"):
   - **Regular**: equal temperament, today's tuning.
   - **Stretched**: like a piano tuner leaves a real piano, the lows a little flat and the highs a little sharp (the Railsback curve).
-  - **Rick's flavor**: quarter-comma meantone on C, for Rick Doss, whose favorite it is: pure major thirds, sweet in C and nearby keys, and the G#–Eb "wolf" fifth. A4 stays at 440 in all three. Hear them: https://youtu.be/MuuqBqdE2Kc
+  - **Rick's flavor**: quarter-comma meantone on C, for Rick Doss, whose favorite it is: pure major thirds, sweet in C and nearby keys, and the G#–Eb "wolf" fifth.
+  - **Adaptive** (pure in every key): it follows what you play, like Rick's Roland: the notes you hold are found as a chord
+    and tuned pure from its root, thirds and fifths pure in every key, no wolf. The root stays at equal temperament, so
+    the piano never drifts; a held note glides the few cents to its new place when the chord changes.
+  A4 stays at 440 in all four. Hear the first three: https://youtu.be/MuuqBqdE2Kc
 - **The Lookout:** the app keeps watching. Plug in an **FM-1** or **any USB synth** and a big **"New hardware synth found"**
   fills the screen for a few seconds; the synth is added to what your keyboard plays (MIDI… to change). Plug in a
   keyboard and **"New MIDI keyboard found"** says so, and the keyboard on the screen steps aside.
@@ -72,7 +77,7 @@ In the files, Basic is the one ending in **-lite**.
 
 **Mellotron sounds, in both versions:** tap the **Sound** button (from 1.6.16; before it, long-press the Mellotron button),
 then **Get sounds…**, for the list of sounds online, and tap one to download it; a downloaded sound can be removed
-there too. The list has **25 sounds**: a **Grand Piano** (made from the [Salamander Grand Piano](https://github.com/sfzinstruments/SalamanderGrandPiano) by Alexander Holm, CC-BY 3.0) and 24 Mellotron-style ones (flute, strings, choir, shakuhachi, flugelhorn, trumpet, violin, brass, sitar, French horn, harmonica, alto sax, clarinet, oboe, accordion, vibraphone, triangle, Tibetan bells and Triangle Bells, the triangle frequency-modulated by the bells, plus FM Electric Piano, FM Tubular Bells, Glass Choir, Crystal Strings and Glass Harmonica), all made from scratch by programs (free to use in your own music),
+there too. The list has **25 sounds**: the **AIK Grand Piano** (made from the [Salamander Grand Piano](https://github.com/sfzinstruments/SalamanderGrandPiano) by Alexander Holm, CC-BY 3.0) and 24 Mellotron-style ones (flute, strings, choir, shakuhachi, flugelhorn, trumpet, violin, brass, sitar, French horn, harmonica, alto sax, clarinet, oboe, accordion, vibraphone, triangle, Tibetan bells and Triangle Bells, the triangle frequency-modulated by the bells, plus FM Electric Piano, FM Tubular Bells, Glass Choir, Crystal Strings and Glass Harmonica), all made from scratch by programs (free to use in your own music),
 plus **Rich** (GeneralUser GS). New sounds are added to that list (sounds/sounds.json in this repo), so they appear
 without an app update. Everything is also in [one download](https://github.com/pfkellogg/fm1-mirror-spyglass-android/releases/download/sounds-5/fm1-big-screen-sounds.zip),
 and playable with no app at [aikellogg.com/#/play](https://aikellogg.com/#/play) (Chrome on a computer or Android, the FM-1 plugged in).
