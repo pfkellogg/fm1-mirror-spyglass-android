@@ -34,6 +34,8 @@ final class Synth {
     static volatile int tuning;
     static final String[] TUNINGS = {"Regular", "Stretched (like a piano tuner)", "Rick's flavor (quarter-comma meantone)",
             "Adaptive (pure in every key)"};
+    /** The flavors' short names, for the spyglass ("AIK Piano · Rick's flavor"). */
+    static final String[] SHORT = {"Regular", "Stretched", "Rick's flavor", "Adaptive"};
 
     /** Adaptive: cents from equal temperament of a pure interval n half steps above the root (16/15, 9/8, 6/5, 5/4, 4/3,
      *  45/32, 3/2, 8/5, 5/3, 16/9, 15/8). */

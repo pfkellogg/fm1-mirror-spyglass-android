@@ -1161,7 +1161,14 @@ public class MainActivity extends Activity {
         Played p = in == null ? null : inputs.played(in);
         // The header says whose with several pairs, and "Piano" when the built-in piano plays (not the FM-1).
         String name = many && in != null ? shortName(in) : null;
-        if (r != null && r.to.contains(Inputs.PIANO) && !r.to.contains(Inputs.FM1)) name = name == null ? "AIK Piano" : name + " \u00b7 AIK Piano";
+        // the AIK Piano playing (picked, or by itself with no synth here): it says so, with its flavor
+        boolean piano = r != null && ((r.to.contains(Inputs.PIANO) && !r.to.contains(Inputs.FM1))
+                || (link == null && inputs.playingTo(r).equals(java.util.Collections.singletonList(Inputs.PIANO))));
+        if (r == null && link == null && inputs.synth != null) piano = true;
+        if (piano) {
+            String aik = "AIK Piano \u00b7 " + Synth.SHORT[Synth.tuning];
+            name = name == null ? aik : name + " \u00b7 " + aik;
+        }
         glass.showPair(p != null ? p : played, name, fm1, many);
         glass.setIdle("play a note");
         glass.setAlert(null, null);
@@ -1249,6 +1256,7 @@ public class MainActivity extends Activity {
             Synth.tuning = (Synth.tuning + 1) % Synth.TUNINGS.length;
             prefs.edit().putInt("flavor", Synth.tuning).apply();
             fillMidi(list);
+            showPair();
         });
         list.addView(tu);
         int ch = keysChannel();
@@ -1510,6 +1518,7 @@ public class MainActivity extends Activity {
             boolean linked = link != null;
             if (linked != drawnLinked) { // the "No FM-1 yet" line comes and goes
                 drawnLinked = linked;
+                showPair(); // (the spyglass says "AIK Piano" while it plays, the FM-1's sound when it's here)
                 screen.invalidate();
             }
             main.postDelayed(this, 300);
