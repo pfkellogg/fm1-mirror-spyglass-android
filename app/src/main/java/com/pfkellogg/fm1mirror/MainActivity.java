@@ -88,6 +88,8 @@ public class MainActivity extends Activity {
     private volatile long screenSince;
     private LinearLayout staleBox;
     private boolean knobsOn, lightsOn;
+    /** The Lookout turned the Lights strip on (an FM-1 and no MIDI keyboard: its keys light up as they're played); off again when a keyboard comes. */
+    private boolean lightsAuto;
     /** Which link thread is the live one: leaving and coming back quickly mustn't leave two fighting over the FM-1. */
     private volatile int linkGen;
     /** Playing on behind another app: no screen asked for (the FM-1 stops sending 3 s after the last hello). */
@@ -285,6 +287,7 @@ public class MainActivity extends Activity {
         bar.addView(knobsButton);
         lightsButton = button("", v -> {
             lightsOn = !lightsOn;
+            lightsAuto = false; // (yours now: the Lookout leaves it alone)
             prefs.edit().putBoolean("lights", lightsOn).apply();
             showPanel();
         });
@@ -1277,6 +1280,20 @@ public class MainActivity extends Activity {
         flash("New hardware synth found", shortName(name), "Added: your keyboard plays it now (MIDI… to change)");
     }
 
+    /** An FM-1 and no MIDI keyboard: the Lights strip (the FM-1's keys, lit blue as they're played) comes on by itself. */
+    private void autoLights() {
+        boolean want = inputs != null && link != null && inputs.froms().isEmpty();
+        if (want && !lightsOn) {
+            lightsOn = true;
+            lightsAuto = true;
+            showPanel();
+        } else if (!want && lightsAuto) {
+            lightsOn = false;
+            lightsAuto = false;
+            showPanel();
+        }
+    }
+
     /** The keyboard on the screen shows while there's no MIDI keyboard and no FM-1 (whose own keys play). */
     private void showVirtualKeys() {
         if (virtualKeys == null) return;
@@ -1465,6 +1482,7 @@ public class MainActivity extends Activity {
             showKeys();
             update();
             showVirtualKeys();
+            autoLights();
             if (flashBox.getVisibility() == View.VISIBLE && stage.getChildAt(stage.getChildCount() - 1) != flashBox) flashBox.bringToFront();
             boolean busy = false;
             if (link == null && mm != null && System.currentTimeMillis() - startedAt > 6000)
