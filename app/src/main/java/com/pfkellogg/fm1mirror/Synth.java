@@ -23,29 +23,25 @@ import java.util.List;
  */
 final class Synth {
     /**
-     * How the piano is tuned (for Rick Doss, who tunes by ear): 0 Equal (today's), 1 Stretched (as a piano tuner
-     * leaves a real piano: the highs a little sharp, the lows a little flat, the Railsback curve, about -35 cents at
-     * A0 and +23 at C8), 2 Quarter-comma meantone on C (pure major thirds, fifths a quarter of a syntonic comma
-     * narrow: sweet in C, G, D, F, B-flat; the wolf between G-sharp and E-flat), A4 at 440 in all three.
+     * The AIK Piano's flavors: 0 Regular (equal temperament, today's tuning), 1 Stretched (as a piano tuner leaves a
+     * real piano: the highs a little sharp, the lows a little flat, the Railsback curve, about -35 cents at A0 and +23
+     * at C8), 2 Rick's flavor (quarter-comma meantone on C, for Rick Doss, whose favorite it is: fifths a quarter of a
+     * syntonic comma narrow so the major thirds are pure; sweet in C, G, D, F, B-flat; the wolf between G-sharp and
+     * E-flat). A4 at 440 in all three.
      */
     static volatile int tuning;
-    static final String[] TUNINGS = {"Equal", "Stretched (like a piano tuner)", "Quarter-comma meantone (C)"};
+    static final String[] TUNINGS = {"Regular", "Stretched (like a piano tuner)", "Rick's flavor (quarter-comma meantone)"};
 
     /** The cents a note is moved from equal temperament. */
     static double cents(int note) {
-        switch (tuning) {
-            case 1: {
-                double d = (note - 69) / 12.0;                  // octaves from A4
-                return 2.2 * d * Math.abs(d);
-            }
-            case 2: {
-                // fifths from C: C G D A E B F# C# G#, and F Bb Eb the other way; each fifth 3.42 cents narrow
-                int[] fifths = {0, 7, 2, -3, 4, -1, 6, 1, 8, 3, -2, 5};
-                return -3.4215 * fifths[note % 12] + 3.4215 * 3;   // A (3 fifths up) back to 440
-            }
-            default:
-                return 0;
+        if (tuning == 1) {
+            double d = (note - 69) / 12.0;                      // octaves from A4
+            return 2.2 * d * Math.abs(d);
         }
+        if (tuning != 2) return 0;
+        // fifths from C: C G D A E B F# C# G#, and F Bb Eb the other way; each fifth 3.42 cents narrow
+        int[] fifths = {0, 7, 2, -3, 4, -1, 6, 1, 8, 3, -2, 5};
+        return -3.4215 * fifths[note % 12] + 3.4215 * 3;   // A (3 fifths up) back to 440
     }
 
     private static final int RATE = 44100, VOICES = 32, BLOCK = 256;

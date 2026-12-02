@@ -1241,13 +1241,13 @@ public class MainActivity extends Activity {
                 list.addView(t);
             }
         }
-        // The AIK Piano's tuning (Equal, Stretched, Quarter-comma meantone)
-        TextView tu = text("AIK Piano tuning: " + Synth.TUNINGS[Synth.tuning] + "  (change)", 15, TEXT);
+        // The AIK Piano's flavor: Regular, Stretched, or Rick's flavor (quarter-comma meantone)
+        TextView tu = text("AIK Piano: " + Synth.TUNINGS[Synth.tuning] + "  (change)", 15, TEXT);
         tu.setPadding(0, dp(12), 0, 0);
         tu.setFocusable(true);
         tu.setOnClickListener(v -> {
             Synth.tuning = (Synth.tuning + 1) % Synth.TUNINGS.length;
-            prefs.edit().putInt("tuning", Synth.tuning).apply();
+            prefs.edit().putInt("flavor", Synth.tuning).apply();
             fillMidi(list);
         });
         list.addView(tu);
@@ -1318,7 +1318,7 @@ public class MainActivity extends Activity {
 
     /** The built-in AIK Piano: always ready, so with no hardware synth the keys play it at once (nobody waits). */
     private void pianoIfWanted() {
-        Synth.tuning = Math.max(0, Math.min(Synth.TUNINGS.length - 1, prefs.getInt("tuning", 0)));
+        Synth.tuning = Math.max(0, Math.min(Synth.TUNINGS.length - 1, prefs.getInt("flavor", 0)));
         if (inputs == null || inputs.synth != null) return;
         Synth s = new Synth();
         s.start(this);
