@@ -19,7 +19,7 @@ import java.util.List;
 /**
  * BIG SCREEN BIRDS OF THE WORLD (pfkellogg/fm1-birds), as the desktop's birds.rs.
  * REAL: the firmware's SEL asks F0 7D 'F' 'S' 08 n F7 (1..27 a bird, 28 YOUR BIRD, 0 quiet): its real recording plays
- * here, from files/birds/NN.wav. YOUR BIRD: Upload bird song traces a recording (every 5 ms the strongest whistle,
+ * here, from the app's external files/birds/NN.wav. YOUR BIRD: Upload bird song traces a recording (every 5 ms the strongest whistle,
  * 700 Hz - 11 kHz; notes followed, clicks dropped; the clearest 6 s) and sends it, F0 7D 'F' 'S' 09: 0 BEGIN, 1 DATA,
  * 2 END; the FM-1 answers 09 03 status.
  */
@@ -28,7 +28,8 @@ final class Birds {
     private static MediaPlayer player;
 
     static File dir(Context c) {
-        File d = new File(c.getFilesDir(), "birds");
+        File ext = c.getExternalFilesDir("birds");             // (Android/data/<app>/files/birds: adb can put the recordings there)
+        File d = ext != null ? ext : new File(c.getFilesDir(), "birds");
         d.mkdirs();
         return d;
     }
