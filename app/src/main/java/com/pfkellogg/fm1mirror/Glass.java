@@ -618,6 +618,60 @@ final class Glass extends FrameLayout {
         invalidate();
     }
 
+    /** Birds: over everything else in the glass, the bird on show (its photo, rank and names). */
+    @Override
+    protected void dispatchDraw(Canvas c) {
+        super.dispatchDraw(c);
+        int b = Birds.shown;
+        if (!Birds.active || b < 0) return;
+        float d = Math.min(getWidth(), getHeight()), cx = getWidth() / 2f, cy = getHeight() / 2f;
+        lens(c, cx, cy, d);
+        float r = d / 2 - Math.max(7 * density, d * 0.05f);
+        android.graphics.Bitmap bm = Birds.photo(getContext(), b);
+        if (bm != null) {
+            android.graphics.Path clip = new android.graphics.Path();
+            clip.addCircle(cx, cy, r, android.graphics.Path.Direction.CW);
+            c.save();
+            c.clipPath(clip);
+            c.drawBitmap(bm, null, new android.graphics.RectF(cx - r, cy - r, cx + r, cy + r), new Paint(Paint.FILTER_BITMAP_FLAG));
+            c.restore();
+            Paint e = new Paint(Paint.ANTI_ALIAS_FLAG);
+            e.setStyle(Paint.Style.FILL);
+            e.setShader(new RadialGradient(cx, cy, r, new int[] {0, 0, Color.argb(120, 0, 0, 0)}, new float[] {0f, 0.8f, 1f}, Shader.TileMode.CLAMP));
+            c.drawCircle(cx, cy, r, e);
+        }
+        String[] nm = Birds.name(getContext(), b);
+        String en = nm != null ? nm[0] : "Bird #" + (b + 1), es = nm != null ? nm[1] : "";
+        Paint t = new Paint(Paint.ANTI_ALIAS_FLAG);
+        t.setTextAlign(Paint.Align.CENTER);
+        float size = Math.max(12 * density, d * 0.075f);
+        t.setTextSize(size);
+        float w1 = t.measureText(en);
+        if (w1 > r * 1.55f) { size *= r * 1.55f / w1; t.setTextSize(size); w1 = t.measureText(en); }
+        Paint t2 = new Paint(t);
+        float s2 = size * 0.62f;
+        t2.setTextSize(s2);
+        float w2 = es.isEmpty() ? 0 : t2.measureText(es);
+        if (w2 > r * 1.45f) { s2 *= r * 1.45f / w2; t2.setTextSize(s2); w2 = t2.measureText(es); }
+        float h = size * 1.2f + (es.isEmpty() ? 0 : s2 * 1.2f) + size * 0.3f, bw = Math.max(w1, w2) + size;
+        float by = cy + r * 0.62f;
+        Paint band = new Paint(Paint.ANTI_ALIAS_FLAG);
+        band.setColor(Color.argb(200, 10, 12, 14));
+        c.drawRoundRect(new android.graphics.RectF(cx - bw / 2, by - h / 2, cx + bw / 2, by + h / 2), size * 0.5f, size * 0.5f, band);
+        t.setColor(Color.rgb(250, 236, 200));
+        c.drawText(en, cx, by - h / 2 + size * 0.15f + size, t);
+        if (!es.isEmpty()) { t2.setColor(Color.rgb(230, 190, 90)); c.drawText(es, cx, by - h / 2 + size * 0.15f + size * 1.2f + s2, t2); }
+        String rank = b == 27 ? "YOUR BIRD" : "#" + (b + 1);
+        Paint rk = new Paint(t);
+        rk.setTextSize(size * 0.8f);
+        rk.setColor(Color.rgb(20, 16, 8));
+        float rw = rk.measureText(rank) + size * 0.8f, rh = size * 1.15f, ry = cy - r * 0.86f;
+        Paint chip = new Paint(Paint.ANTI_ALIAS_FLAG);
+        chip.setColor(Color.rgb(232, 190, 80));
+        c.drawRoundRect(new android.graphics.RectF(cx - rw / 2, ry - rh / 2, cx + rw / 2, ry + rh / 2), rh / 2, rh / 2, chip);
+        c.drawText(rank, cx, ry + size * 0.28f, rk);
+    }
+
     @Override
     protected void onDraw(Canvas c) {
         float d = Math.min(getWidth(), getHeight()), cx = getWidth() / 2f, cy = getHeight() / 2f;

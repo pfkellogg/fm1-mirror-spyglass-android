@@ -284,4 +284,45 @@ final class Birds {
             o.write(h.array());
         } catch (IOException ignored) { }
     }
+
+    // ---- the spyglass shows the bird on show, not the note (as the Mac app's birds.rs)
+    // The firmware says which bird is on its screen: F0 7D 'F' 'S' 0A b F7 (b 0..26 the birds by rank, 27 YOUR BIRD).
+    // Older builds don't: then the key tapped on the Lights strip (key k is bird k) stands in. Photos NN.jpg and
+    // names.json in dir(), put there by fm1-birds' tools/glass_photos.py.
+    static volatile boolean active;
+    static volatile int shown = -1;
+    private static volatile boolean said;
+    private static final android.util.SparseArray<android.graphics.Bitmap> photos = new android.util.SparseArray<>();
+    private static org.json.JSONObject names;
+
+    static int shownMsg(byte[] m) {
+        return m.length == 7 && m[0] == (byte) 0xF0 && m[1] == 0x7D && m[2] == 'F' && m[3] == 'S' && m[4] == 0x0A
+                && m[6] == (byte) 0xF7 && m[5] >= 0 && m[5] <= 27 ? m[5] : -1;
+    }
+    static void setShown(int b) { said = true; shown = b; }
+    static void key(int k) { if (!said && k >= 0 && k < 27) shown = k; }
+
+    static synchronized android.graphics.Bitmap photo(Context c, int b) {
+        android.graphics.Bitmap bm = photos.get(b);
+        if (bm == null) {
+            bm = android.graphics.BitmapFactory.decodeFile(new File(dir(c), String.format(java.util.Locale.US, "%02d.jpg", b + 1)).getPath());
+            if (bm != null) photos.put(b, bm);
+        }
+        return bm;
+    }
+    /** {en, es} of bird b (0-based), or null. */
+    static synchronized String[] name(Context c, int b) {
+        try {
+            if (names == null) {
+                File f = new File(dir(c), "names.json");
+                byte[] all = new byte[(int) f.length()];
+                try (java.io.FileInputStream in = new java.io.FileInputStream(f)) { int o = 0, k; while (o < all.length && (k = in.read(all, o, all.length - o)) > 0) o += k; }
+                names = new org.json.JSONObject(new String(all, java.nio.charset.StandardCharsets.UTF_8));
+            }
+            org.json.JSONObject o = names.optJSONObject(String.valueOf(b + 1));
+            return o == null ? null : new String[] {o.optString("en"), o.optString("es")};
+        } catch (Exception e) {
+            return null;
+        }
+    }
 }

@@ -643,6 +643,7 @@ public class MainActivity extends Activity {
                 }
                 if (l != null) {
                     final boolean birdsFw = l.name != null && l.name.toUpperCase(java.util.Locale.US).contains("BIRDS");
+                    Birds.active = birdsFw;
                     main.post(() -> birdsButton.setVisibility(birdsFw ? View.VISIBLE : View.GONE));
                     synchronized (this) {
                         lastScreen = 0;
@@ -1463,6 +1464,12 @@ public class MainActivity extends Activity {
     }
 
     private void onMessage(byte[] m) {
+        int bs = Birds.shownMsg(m);                   // Birds: the bird on show, for the spyglass
+        if (bs >= 0) {
+            Birds.setShown(bs);
+            if (glass != null) glass.invalidate();
+            return;
+        }
         int rb = Birds.real(m);
         if (rb >= 0) {
             Birds.playReal(this, rb);
@@ -2563,6 +2570,10 @@ public class MainActivity extends Activity {
 
     /** A Big Knobs / remote press message to the FM-1: as it is to a Big Screen build, as Charles Vestal's remote to fm1-base. */
     private void sendPanel(byte[] m) {
+        if (m.length == 8 && m[4] == 7 && m[5] >= 14 && m[6] == 1) {   // a key down: its bird, for the spyglass (Birds)
+            Birds.key(m[5] - 14);
+            if (glass != null) glass.invalidate();
+        }
         Fm1Port l = link;
         if (l == null) return;
         try {
