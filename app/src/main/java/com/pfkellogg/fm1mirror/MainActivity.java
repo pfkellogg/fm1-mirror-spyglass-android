@@ -2513,6 +2513,8 @@ public class MainActivity extends Activity {
         try {
             if (baseOn) {
                 Fm1Base.panel.take(m);
+                byte[] c = Fm1Base.panel.console();            // keys: also through the console (fm1-base#105)
+                if (c != null) l.send(c);
                 byte[] f = Fm1Base.panel.next();
                 if (f != null) l.send(f);
             } else {

@@ -64,6 +64,8 @@ final class Extra implements Closeable {
         try {
             if (baseOn) {
                 remote.take(m);
+                byte[] c = remote.console();
+                if (c != null) port.send(c);
                 byte[] f = remote.next();
                 if (f != null) port.send(f);
             } else {

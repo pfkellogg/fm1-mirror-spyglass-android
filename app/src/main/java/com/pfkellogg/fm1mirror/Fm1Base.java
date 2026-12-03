@@ -84,6 +84,11 @@ final class Fm1Base {
         private final int[] turns = new int[7];
         private int master = -1;
         private final java.util.ArrayDeque<int[]> presses = new java.util.ArrayDeque<>();
+        /** The keys held, also sent through fm1-base's console remote (F0 7D 'L' 'C' 02 keys F7): an app that reads its
+         *  keys' velocity (lib/touch.c touch_keys) drops the mirror remote's keys on the keys it reads by touch (the
+         *  lower ones on most FM-1s) but takes the console's (charlesvestal/fm1-base#105). Sent at once, not queued. */
+        private int consoleKeys;
+        private byte[] console;
 
         /** A Big Screen build's message (Panel: 04 turn, 06 MASTER, 07 press), in its terms. */
         synchronized void take(byte[] m) {
@@ -95,8 +100,21 @@ final class Fm1Base {
                 master = ((m[5] & 127) | (m[6] & 127) << 7) * 4096 / 1023;
             } else if (m[4] == 7) {
                 int id = m[5] & 127;
+                if (id >= 14) {
+                    int k = Math.min(26, id - 14);
+                    consoleKeys = m[6] != 0 ? consoleKeys | 1 << k : consoleKeys & ~(1 << k);
+                    console = new byte[] {(byte) 0xf0, 0x7d, 0x4c, 0x43, 2, (byte) (consoleKeys & 127), (byte) (consoleKeys >> 7 & 127),
+                            (byte) (consoleKeys >> 14 & 127), (byte) (consoleKeys >> 21 & 127), (byte) 0xf7};
+                }
                 presses.add(id < 14 ? new int[] {1, id >= 2 ? id - 2 : 12 + id, m[6]} : new int[] {2, Math.min(26, id - 14), m[6]});
             }
+        }
+
+        /** the console's keys frame to send now, if the keys changed, or null */
+        synchronized byte[] console() {
+            byte[] c = console;
+            console = null;
+            return c;
         }
 
         synchronized void answered() {
