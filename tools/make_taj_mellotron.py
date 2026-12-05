@@ -3,7 +3,7 @@
 # one strip per key over the Mellotron's 35 keys, G2 (MIDI 43) to F5 (77). Each strip plays the held note for 7 s, then the
 # tape runs out and the dome rings on for 1.9 s (8.9 s in all: the Android app keeps 9 s of a strip). The tape: coming up to speed, slow wow and
 # quick flutter, each strip a little out of tune its own way, a touch of saturation, the top rolled off.
-# No outside recordings: the flute is the firmware's own sample set (GeneralUser GS, free) and our own reverb.
+# The flute is the firmware's own sample set (VSCO 2 Community Edition's flute, CC0) and our own reverb.
 # Written as 16-bit mono WAV at 44100 Hz to samples/tajflute/043.wav ... 077.wav (like make_mellotron_flute.py).
 import os, subprocess, sys, tempfile, numpy as np, soundfile as sf
 from scipy.signal import butter, lfilter
