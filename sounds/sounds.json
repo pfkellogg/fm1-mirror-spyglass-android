@@ -1,5 +1,5 @@
 {
- "about": "FM-1 Big Screen's sounds (Android, Mac, Windows, Linux): 24 Mellotron-style sounds and the AIK Grand Piano (from the Salamander Grand Piano by Alexander Holm, CC-BY 3.0), 35 strips each, G2-F5 (043.flac-077.flac), made from scratch by tools/make_mellotron_*.py, free to use in your own music; 'all' is everything in one download (and Rich = GeneralUser GS); 'rich' our copy of GeneralUser GS. Add a sound: zip its strips, put the zip on a release, add it here.",
+ "about": "FM-1 Big Screen's sounds (Android, Mac, Windows, Linux): 25 Mellotron-style sounds and the AIK Grand Piano (from the Salamander Grand Piano by Alexander Holm, CC-BY 3.0), 35 strips each, G2-F5 (043.flac-077.flac), made from scratch by tools/make_mellotron_*.py (the Taj Mahal Flute by tools/make_taj_mellotron.py), free to use in your own music; 'all' is everything in one download (and Rich = GeneralUser GS); 'rich' our copy of GeneralUser GS. Add a sound: zip its strips, put the zip on a release, add it here.",
  "sounds": [
   {
    "id": "flute",
@@ -192,6 +192,14 @@
    "bytes": 10177062,
    "sha256": "6f0d43228537424ab0a336d9b71d08039bc8224458ac912b3d8fa5f24ff96dbb",
    "url": "https://github.com/pfkellogg/fm1-mirror-spyglass-android/releases/download/sounds-5/mellotron-glassharmonica.zip"
+  },
+  {
+   "id": "tajmahal",
+   "name": "Taj Mahal Flute",
+   "version": 1,
+   "bytes": 10330166,
+   "sha256": "760b89e3589638e80a9498499032734caf85b72950203109a9f5ec9e5d1a7ba7",
+   "url": "https://github.com/pfkellogg/fm1-mirror-spyglass-android/releases/download/sounds-5/mellotron-tajmahal.zip"
   },
   {
    "id": "piano",
