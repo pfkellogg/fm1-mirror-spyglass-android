@@ -161,6 +161,9 @@ public class MainActivity extends Activity {
     private String shown = "";
 
     private ScreenView screen;
+    /** Speak the screen (Speak.java): the FM-1's screen read out loud, for blind and low-vision players. */
+    private Speak speakScreen;
+    private Button speakButton;
     private LinearLayout bar, panel;
     /** The bar's second row: the buttons after the lights that don't fit on one row at a readable size (a TV). */
     private LinearLayout bar2;
@@ -226,6 +229,27 @@ public class MainActivity extends Activity {
         smoothButton = button("", v -> toggleSmooth());
         labelsOf.put(smoothButton, new String[] {"Smooth"});
         bar.addView(smoothButton);
+        speakButton = button("Speak", v -> toggleSpeak()); // reads the FM-1's screen out loud (V; R: all of it again)
+        speakButton.setContentDescription("Speak the screen");
+        speakButton.setAlpha(0.45f);
+        bar.addView(speakButton);
+        speakScreen = new Speak(speakButton, new Speak.Screen() {
+            @Override
+            public int[] pixels() {
+                int[] test = Speak.testScreen(MainActivity.this); // the ".demo" build only: a saved screen to read
+                if (test != null) return test;
+                synchronized (MainActivity.this) {
+                    return lastScreen == 0 ? null : pixels.clone();
+                }
+            }
+
+            @Override
+            public long painted() {
+                synchronized (MainActivity.this) {
+                    return lastScreen;
+                }
+            }
+        }, this::speak);
         voiceButton = button("Voice", v -> toggleVoice());     // says what the Shuttle does out loud (off by default)
         labelsOf.put(voiceButton, new String[] {"Voice"});
         voiceButton.setAlpha(shSpeak ? 1f : 0.45f);
@@ -517,6 +541,12 @@ public class MainActivity extends Activity {
 
     @Override
     public boolean dispatchKeyEvent(android.view.KeyEvent e) {
+        // a computer keyboard: V turns Speak the screen on and off, R reads the whole screen again (as on the desktop)
+        if (e.getAction() == android.view.KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0 && !e.isCtrlPressed()
+                && !(getCurrentFocus() instanceof android.widget.EditText)) {
+            if (e.getKeyCode() == android.view.KeyEvent.KEYCODE_V) { toggleSpeak(); return true; }
+            if (e.getKeyCode() == android.view.KeyEvent.KEYCODE_R && speakScreen != null && speakScreen.on) { speakScreen.again(); return true; }
+        }
         if (tv && !full) {
             int k = e.getKeyCode();
             boolean remote = k == android.view.KeyEvent.KEYCODE_DPAD_UP || k == android.view.KeyEvent.KEYCODE_DPAD_DOWN
@@ -542,6 +572,7 @@ public class MainActivity extends Activity {
     protected void onDestroy() {
         super.onDestroy();
         if (shuttle != null) shuttle.close();
+        if (speakScreen != null) speakScreen.close();
         if (tts != null) tts.shutdown();
         main.removeCallbacks(sleepBar);
         letGo();
@@ -1365,6 +1396,7 @@ public class MainActivity extends Activity {
     private void setSound(String name) {
         if (java.util.Objects.equals(name, sound)) return;
         sound = name; // (the spyglass reads it)
+        if (speakScreen != null) speakScreen.sound(name);
         Rich.fm1Sound = name == null ? "" : name;                        // Rich's Auto follows it
 
     }
@@ -2459,6 +2491,12 @@ public class MainActivity extends Activity {
         shShow(shSpeak ? "Voice on" : "Voice off");
         if (tts != null) tts.stop();
         if (shSpeak) speak("Voice on");
+    }
+
+    /** The Speak button (or V): the FM-1's screen read out loud, or not. */
+    private void toggleSpeak() {
+        speakScreen.toggle();
+        speakButton.setAlpha(speakScreen.on ? 1f : 0.45f);
     }
 
     private void shSay(String show, String say) {

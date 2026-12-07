@@ -36,6 +36,14 @@ On the other end, my app catches the screen and makes it readable: as big as you
 high-contrast colours if you want, with the spyglass for notes and chords beside it. FM-1 Big Screen runs on Mac, Windows,
 Linux and Android, and iPhone and iPad are coming.
 
+### Speak the screen (new in 1.6.27, for blind and low-vision players)
+
+Tap **Speak** on the bar (or press **V** on a keyboard) and the app reads the FM-1's screen out loud: the whole
+screen once, then only what changes (turn to a new sound and you hear its name). **R** reads the whole screen again.
+It's off until you turn it on. With TalkBack (or VoiceView on a Fire TV) on, it speaks through it, in your own voice
+and speed; otherwise in the device's voice. The words are found by Google's ML Kit text recognition, built into the
+app: on the device, nothing sent anywhere, no Google Play needed (it works on a Fire Stick).
+
 ### The Lookout (new in 1.6.22)
 
 **Nobody waits.** Open the app with nothing plugged in and it plays at once:
