@@ -250,6 +250,8 @@ public class MainActivity extends Activity {
                 }
             }
         }, this::speak);
+        // on again if it was on when the app last closed (a moment later, once the voice is ready)
+        if (prefs.getBoolean("speak", false)) speakButton.postDelayed(() -> { if (!speakScreen.on) toggleSpeak(); }, 1500);
         voiceButton = button("Voice", v -> toggleVoice());     // says what the Shuttle does out loud (off by default)
         labelsOf.put(voiceButton, new String[] {"Voice"});
         voiceButton.setAlpha(shSpeak ? 1f : 0.45f);
@@ -2497,6 +2499,7 @@ public class MainActivity extends Activity {
     private void toggleSpeak() {
         speakScreen.toggle();
         speakButton.setAlpha(speakScreen.on ? 1f : 0.45f);
+        prefs.edit().putBoolean("speak", speakScreen.on).apply();
     }
 
     private void shSay(String show, String say) {
