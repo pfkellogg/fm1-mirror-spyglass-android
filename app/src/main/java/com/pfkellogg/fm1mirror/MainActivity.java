@@ -264,6 +264,9 @@ public class MainActivity extends Activity {
         });
         Rich.pick = prefs.getInt("richPick", -1) < 0 ? null : prefs.getInt("richPick", -1);
         bar.addView(mellotronButton);
+        birdsButton = button("Upload bird song", v -> pickBird());   // BIG SCREEN BIRDS OF THE WORLD: YOUR BIRD
+        birdsButton.setVisibility(View.GONE);
+        bar.addView(birdsButton);
         // Two lights, stacked: what you hear. Lit (green) = you hear it; tap one to switch it (remembered).
         fm1WithMellotron = prefs.getBoolean("fm1WithMellotron", true);
         lights = new LinearLayout(this);
@@ -672,6 +675,9 @@ public class MainActivity extends Activity {
                     main.post(this::showUnits);
                 }
                 if (l != null) {
+                    final boolean birdsFw = l.name != null && l.name.toUpperCase(java.util.Locale.US).contains("BIRDS");
+                    Birds.active = birdsFw;
+                    main.post(() -> birdsButton.setVisibility(birdsFw ? View.VISIBLE : View.GONE));
                     synchronized (this) {
                         lastScreen = 0;
                         identity = null;
@@ -1451,7 +1457,63 @@ public class MainActivity extends Activity {
         }
     }
 
+    // ---- BIG SCREEN BIRDS OF THE WORLD (Birds.java): REAL recordings, and Upload bird song (YOUR BIRD)
+    private Button birdsButton;
+    private static final int REQ_BIRD = 4711;
+    private void pickBird() {
+        Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        i.addCategory(Intent.CATEGORY_OPENABLE);
+        i.setType("audio/*");
+        try { startActivityForResult(i, REQ_BIRD); } catch (Exception e) { birdsSay("This device has no file picker"); }
+    }
+    private void birdsSay(String s) {
+        main.post(() -> android.widget.Toast.makeText(this, s, android.widget.Toast.LENGTH_LONG).show());
+    }
+    @Override
+    protected void onActivityResult(int code, int result, Intent data) {
+        super.onActivityResult(code, result, data);
+        if (code != REQ_BIRD || result != RESULT_OK || data == null || data.getData() == null) return;
+        final Uri uri = data.getData();
+        new Thread(() -> {
+            try {
+                birdsSay("Tracing your bird song…");
+                float[] x = Birds.decode(this, uri);
+                Birds.Song song = Birds.trace(x);
+                if (song == null) { birdsSay("No bird song found in it (too quiet, or no whistles)"); return; }
+                Birds.keep(this, x, song);
+                String name = "Your Bird";
+                String seg = uri.getLastPathSegment();
+                if (seg != null) {
+                    seg = seg.replaceAll(".*[/:]", "").replaceAll("\\.[A-Za-z0-9]+$", "").replace('_', ' ').replace('-', ' ');
+                    if (!seg.isEmpty()) name = seg;
+                }
+                Fm1Port to = link;
+                if (to == null) { birdsSay("The FM-1 isn't connected"); return; }
+                birdsSay("Sending it to the FM-1…");
+                for (byte[] f : Birds.frames(song, name)) { to.send(f); Thread.sleep(25); }
+            } catch (Exception e) {
+                birdsSay("Couldn't use that recording");
+            }
+        }).start();
+    }
+
     private void onMessage(byte[] m) {
+        int bs = Birds.shownMsg(m);                   // Birds: the bird on show, for the spyglass
+        if (bs >= 0) {
+            Birds.setShown(bs);
+            if (glass != null) glass.invalidate();
+            return;
+        }
+        int rb = Birds.real(m);
+        if (rb >= 0) {
+            Birds.playReal(this, rb);
+            return;
+        }
+        int st = Birds.reply(m);
+        if (st >= 0) {
+            birdsSay(st == 0 ? "Saved on the FM-1: YOUR BIRD (OCT+ after #27)" : st == 1 ? "It didn't arrive whole: upload it again" : "The FM-1 couldn't save it");
+            return;
+        }
         Panel.Lights lit = Panel.lights(m);
         if (lit != null) {
             panelView.setLights(lit);
@@ -2549,6 +2611,10 @@ public class MainActivity extends Activity {
 
     /** A Big Knobs / remote press message to the FM-1: as it is to a Big Screen build, as Charles Vestal's remote to fm1-base. */
     private void sendPanel(byte[] m) {
+        if (m.length == 8 && m[4] == 7 && m[5] >= 14 && m[6] == 1) {   // a key down: its bird, for the spyglass (Birds)
+            Birds.key(m[5] - 14);
+            if (glass != null) glass.invalidate();
+        }
         Fm1Port l = link;
         if (l == null) return;
         try {
