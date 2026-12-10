@@ -44,6 +44,19 @@ It stays on: on when you closed the app, on again when you open it (1.6.28). Wit
 and speed; otherwise in the device's voice. The words are found by Google's ML Kit text recognition, built into the
 app: on the device, nothing sent anywhere, no Google Play needed (it works on a Fire Stick).
 
+### Birds of the World (new in 1.6.29)
+
+For the free [BIG SCREEN BIRDS OF THE WORLD](https://aikellogg.com/birds/) firmware (27 bird songs traced from real
+recordings; [source](https://github.com/pfkellogg/fm1-birds)). With a Birds FM-1 plugged in:
+
+- **Get bird pack** (in the bar, or **Sound › Get sounds… › Birds of the World**, about 6 MB): each bird's real
+  recording, its photo and its names, from Wikimedia Commons (public domain, CC0, CC BY or CC BY-SA), credited in the
+  pack's `CREDITS.md`.
+- **REAL:** press **SEL** on the FM-1 and the tablet or TV plays the bird's real recording, the stretch the FM-1's
+  whistles were traced from.
+- **The spyglass shows the bird** on show: photo, rank, English and Spanish names.
+- **Upload bird song:** pick any bird recording; it's traced and sent to the FM-1 as **YOUR BIRD** (OCT+ after #27).
+
 ### The Lookout (new in 1.6.22)
 
 **Nobody waits.** Open the app with nothing plugged in and it plays at once:
