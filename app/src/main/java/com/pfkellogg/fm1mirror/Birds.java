@@ -53,7 +53,8 @@ final class Birds {
             player = null;
         }
         if (n <= 0) return;
-        File f = new File(dir(c), String.format(java.util.Locale.US, "%02d.wav", n));
+        File f = new File(dir(c), String.format(java.util.Locale.US, "%02d.ogg", n));   // the bird pack's
+        if (!f.exists()) f = new File(dir(c), String.format(java.util.Locale.US, "%02d.wav", n));   // (YOUR BIRD: 28.wav)
         if (!f.exists()) return;
         try {
             MediaPlayer p = new MediaPlayer();
@@ -325,4 +326,44 @@ final class Birds {
             return null;
         }
     }
+    // ---- the bird pack: the real recordings (NN.ogg), photos (NN.jpg) and names.json, downloaded (sounds.json's "birds",
+    // the same zip as the desktop app's; CREDITS.md names who made each recording and photo, and its licence)
+    static boolean packInstalled(Context c) {
+        File d = dir(c);
+        return new File(d, "names.json").exists() && (new File(d, "01.ogg").exists() || new File(d, "01.wav").exists());
+    }
+    static boolean packName(String n) {
+        if (n.equals("names.json") || n.equals("CREDITS.md")) return true;
+        return n.matches("[0-9][0-9]\\.(ogg|jpg)");
+    }
+    static void getPack(Context c) throws IOException {
+        org.json.JSONObject e;
+        try {
+            e = new org.json.JSONObject(new String(Sounds.get(Sounds.INDEX), "UTF-8")).optJSONObject("birds");
+        } catch (org.json.JSONException x) { throw new IOException("the list can't be read"); }
+        if (e == null || e.optString("url").isEmpty()) throw new IOException("no bird pack in the list yet");
+        byte[] zip = Sounds.get(e.optString("url"));
+        String sha = e.optString("sha256", "");
+        if (!sha.isEmpty() && !sha.equalsIgnoreCase(Sounds.sha256(zip))) throw new IOException("the download was damaged");
+        File d = dir(c);
+        try (java.util.zip.ZipInputStream z = new java.util.zip.ZipInputStream(new java.io.ByteArrayInputStream(zip))) {
+            java.util.zip.ZipEntry en;
+            byte[] buf = new byte[65536];
+            while ((en = z.getNextEntry()) != null) {
+                String n = en.getName(); n = n.substring(n.lastIndexOf('/') + 1);
+                if (en.isDirectory() || !packName(n)) continue;
+                try (FileOutputStream o = new FileOutputStream(new File(d, n))) {
+                    int k; while ((k = z.read(buf)) > 0) o.write(buf, 0, k);
+                }
+            }
+        }
+        if (!new File(d, "names.json").exists()) throw new IOException("the pack has no names");
+        forget();
+    }
+    static void removePack(Context c) {
+        File[] fs = dir(c).listFiles();
+        if (fs != null) for (File f : fs) if (packName(f.getName())) f.delete();
+        forget();
+    }
+    static synchronized void forget() { photos.clear(); names = null; }
 }

@@ -264,7 +264,7 @@ public class MainActivity extends Activity {
         });
         Rich.pick = prefs.getInt("richPick", -1) < 0 ? null : prefs.getInt("richPick", -1);
         bar.addView(mellotronButton);
-        birdsButton = button("Upload bird song", v -> pickBird());   // BIG SCREEN BIRDS OF THE WORLD: YOUR BIRD
+        birdsButton = button("Upload bird song", v -> { if (Birds.packInstalled(this)) pickBird(); else downloadBirds(); });   // BIG SCREEN BIRDS OF THE WORLD: the bird pack, then YOUR BIRD
         birdsButton.setVisibility(View.GONE);
         bar.addView(birdsButton);
         // Two lights, stacked: what you hear. Lit (green) = you hear it; tap one to switch it (remembered).
@@ -677,7 +677,7 @@ public class MainActivity extends Activity {
                 if (l != null) {
                     final boolean birdsFw = l.name != null && l.name.toUpperCase(java.util.Locale.US).contains("BIRDS");
                     Birds.active = birdsFw;
-                    main.post(() -> birdsButton.setVisibility(birdsFw ? View.VISIBLE : View.GONE));
+                    main.post(() -> { birdsButton.setText(Birds.packInstalled(this) ? "Upload bird song" : "Get bird pack"); birdsButton.setVisibility(birdsFw ? View.VISIBLE : View.GONE); });
                     synchronized (this) {
                         lastScreen = 0;
                         identity = null;
@@ -2215,6 +2215,9 @@ public class MainActivity extends Activity {
                     : "Rich sounds, 128 instruments  (download, 32 MB)");
             acts.add(0, Rich.downloaded(this) ? this::removeRich : this::downloadRich);
         }
+        labels.add(Birds.packInstalled(this) ? "Birds of the World: real recordings + photos  (downloaded: tap to remove)"   // (Birds.java)
+                : "Birds of the World: real recordings + photos  (download, 6 MB)");
+        acts.add(Birds.packInstalled(this) ? () -> { Birds.removePack(this); birdsButton.setText("Get bird pack"); } : this::downloadBirds);
         AlertDialog.Builder b = dialog().setTitle("Sounds")
                 .setNegativeButton("Close", null);
         if (packs == null)
@@ -2251,6 +2254,33 @@ public class MainActivity extends Activity {
                 android.widget.Toast.makeText(this, p.name + " is ready: pick it in the Sound menu", android.widget.Toast.LENGTH_LONG).show();
             });
         }, "Sound download").start();
+    }
+
+    /** The bird pack (Birds.java): each bird's real recording for SEL's REAL, its photo and names for the spyglass. */
+    private void downloadBirds() {
+        android.app.ProgressDialog wait = android.app.ProgressDialog.show(this, "Birds of the World",
+                "Downloading the bird pack (6 MB)…", true, false);
+        new Thread(() -> {
+            String err = null;
+            try {
+                Birds.getPack(this);
+            } catch (java.io.IOException e) {
+                err = e.getMessage();
+            }
+            final String why = err;
+            main.post(() -> {
+                wait.dismiss();
+                if (why != null) {
+                    dialog().setTitle("Birds of the World")
+                            .setMessage("The bird pack couldn't be downloaded (" + why + "). Try again later.")
+                            .setPositiveButton("OK", null).show();
+                    return;
+                }
+                birdsButton.setText("Upload bird song");
+                if (glass != null) glass.invalidate();
+                android.widget.Toast.makeText(this, "Bird pack ready: SEL on the FM-1 plays each bird's real recording", android.widget.Toast.LENGTH_LONG).show();
+            });
+        }, "Birds download").start();
     }
 
     private void downloadRich() {

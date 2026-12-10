@@ -147,7 +147,7 @@ final class Sounds {
         deleteAll(new File(new File(ctx.getCacheDir(), "mellotron"), id));
     }
 
-    private static byte[] get(String url) throws IOException {
+    static byte[] get(String url) throws IOException {
         for (int hop = 0; hop < 5; hop++) {
             HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
             c.setConnectTimeout(15000);
@@ -174,7 +174,7 @@ final class Sounds {
         throw new IOException("too many redirects");
     }
 
-    private static String sha256(byte[] b) {
+    static String sha256(byte[] b) {
         try {
             StringBuilder s = new StringBuilder();
             for (byte x : MessageDigest.getInstance("SHA-256").digest(b)) s.append(String.format("%02x", x));
