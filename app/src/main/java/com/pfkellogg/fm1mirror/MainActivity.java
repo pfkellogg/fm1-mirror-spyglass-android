@@ -154,7 +154,7 @@ public class MainActivity extends Activity {
     private volatile String bleOther;
     /** The Bluetooth radio link to the FM-1 is up (not just Android trying to reach it). */
     private volatile boolean bleLinked;
-    private Button btButton;
+    private Button btButton, wifiButton;
 
     private Codec.Look look = Codec.Look.COLOR;
     private boolean confirming, full;
@@ -208,9 +208,14 @@ public class MainActivity extends Activity {
         updateButton.setVisibility(View.GONE);
         bar.addView(updateButton);
         bleOff = prefs.getBoolean("bleOff", false);
+        if (!prefs.getString("wifiName", "").isEmpty()) // (the FM-1 over Wi-Fi, joined before: Android joins it again when it is on)
+            Fm1Wifi.join(this, prefs.getString("wifiName", ""), prefs.getString("wifiPassword", ""));
         btButton = button("BT", v -> manageBle());
         btButton.setVisibility(View.GONE);
         bar.addView(btButton);
+        wifiButton = button("Wi-Fi", v -> askWifi());
+        wifiButton.setVisibility(View.GONE);
+        bar.addView(wifiButton);
         try {
             bundled = Codec.buildId(new String(asset("FM1_BIG_SCREEN_V14.build-identity.json")));
         } catch (IOException ignored) {
@@ -1640,6 +1645,14 @@ public class MainActivity extends Activity {
                         ? "Or over Bluetooth: turn on the FM-1's Bluetooth MIDI (on its BLUETOOTH page), then:"
                         : "Or over Bluetooth: it connects by itself when the FM-1's Bluetooth MIDI is on (its BLUETOOTH page). A different FM-1?");
                 if (!bleScanning) row(button("Find the FM-1 over Bluetooth", v -> findBle()));
+                if (android.os.Build.VERSION.SDK_INT >= 29) {
+                    String wifiName = prefs.getString("wifiName", "");
+                    String js = Fm1Wifi.joinState;
+                    body(wifiName.isEmpty() ? "Or over Wi-Fi, if its firmware has it: the FM-1 shows its network name and password on its screen."
+                            : js.equals("not found") ? "Over Wi-Fi: \"" + wifiName + "\" wasn't found (or the connection was refused). Is the FM-1 on, and its password right?"
+                            : "Over Wi-Fi: joining \"" + wifiName + "\" when it's on…");
+                    row(button(wifiName.isEmpty() ? "Connect over Wi-Fi" : "Wi-Fi network…", v -> askWifi()));
+                }
                 break;
             case "connecting":
                 heading("Connecting to the FM-1…");
@@ -1786,7 +1799,7 @@ public class MainActivity extends Activity {
         }
         // Short: the buttons leave the title little room on a tablet.
         String t = onBle ? "Bluetooth" : "FM-1 Big Screen";
-        if (l != null && fw != null) t = (onBle ? "BT · " : "") + Codec.firmwareName(fw, id);
+        if (l != null && fw != null) t = (onBle ? "BT · " : l.wifi != null ? "Wi-Fi · " : "") + Codec.firmwareName(fw, id);
         if (!t.contentEquals(title.getText())) title.setText(t);
         // Only over M-VAVE's Open firmware: another firmware with the mirror (ChoralRoot + Big Screen) stays.
         boolean offer = l != null && !onBle && installer == null && b != null && !bundled.isEmpty() && !b.equals(bundled)
@@ -1797,6 +1810,14 @@ public class MainActivity extends Activity {
                 : bleOff && !prefs.getString("bleAddress", "").isEmpty() ? "BT: off" : null;
         if (bt != null && !bt.contentEquals(btButton.getText())) btButton.setText(bt);
         btButton.setVisibility(bt != null ? View.VISIBLE : View.GONE);
+        // Wi-Fi (Android 10 and later): on it, joining it, or a way in while no FM-1 is plugged in.
+        boolean onWifi = l != null && l.wifi != null;
+        String wf = android.os.Build.VERSION.SDK_INT < 29 || (l != null && !onWifi) ? null
+                : onWifi && Fm1Wifi.vpnBlocks && !screenSince(opened) ? "Wi-Fi: VPN" : onWifi ? "Wi-Fi: on"
+                : prefs.getString("wifiName", "").isEmpty() ? "Wi-Fi…"
+                : Fm1Wifi.joinState.equals("not found") ? "Wi-Fi: not found" : "Wi-Fi: joining";
+        if (wf != null && !wf.contentEquals(wifiButton.getText())) wifiButton.setText(wf);
+        wifiButton.setVisibility(wf != null ? View.VISIBLE : View.GONE);
         if (bleLinked != shownLinked) { // the panel says whether the radio link is up
             shownLinked = bleLinked;
             shown = "";
@@ -1804,6 +1825,47 @@ public class MainActivity extends Activity {
     }
 
     private boolean shownLinked;
+
+    /** The FM-1's own Wi-Fi network: its name and password (shown on its screen), saved; Android joins it. */
+    private void askWifi() {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(20), dp(10), dp(20), 0);
+        android.widget.EditText name = new android.widget.EditText(this), pw = new android.widget.EditText(this);
+        name.setHint("Network name, e.g. FM1-0B65");
+        name.setSingleLine(true);
+        name.setText(prefs.getString("wifiName", ""));
+        pw.setHint("Password");
+        pw.setSingleLine(true);
+        pw.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD);
+        pw.setText(prefs.getString("wifiPassword", ""));
+        TextView t = new TextView(this);
+        t.setText(Fm1Wifi.vpnBlocks
+                ? "A VPN on this tablet (Tailscale, say) keeps this app off the FM-1's network. In the VPN app, leave FM-1 Big Screen out (split tunnelling, or excluded apps), or turn the VPN off while you play.\n\nThe FM-1's network name and password, as it shows them on its screen:"
+                : "As the FM-1 shows them on its screen. Android asks once whether this app may connect to it.");
+        if (android.os.Build.VERSION.SDK_INT >= 26) { // (not offered to a password manager: it's the FM-1's)
+            name.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
+            pw.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
+        }
+        box.addView(t);
+        box.addView(name);
+        box.addView(pw);
+        AlertDialog.Builder b = dialog().setTitle("FM-1 over Wi-Fi").setView(box)
+                .setPositiveButton("Connect", (d, w) -> {
+                    String n = name.getText().toString().trim(), p = pw.getText().toString().trim();
+                    prefs.edit().putString("wifiName", n).putString("wifiPassword", p).apply();
+                    Fm1Wifi.join(this, n, p);
+                    shown = "";
+                })
+                .setNegativeButton("Close", null);
+        if (!prefs.getString("wifiName", "").isEmpty())
+            b.setNeutralButton("Forget", (d, w) -> {
+                prefs.edit().remove("wifiName").remove("wifiPassword").apply();
+                Fm1Wifi.leave(this);
+                shown = "";
+            });
+        b.show();
+    }
 
     /** The Bluetooth connection: what's using the FM-1, and a way to let go of it. */
     private void manageBle() {

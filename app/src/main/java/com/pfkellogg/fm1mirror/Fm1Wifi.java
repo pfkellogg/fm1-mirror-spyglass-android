@@ -52,8 +52,73 @@ final class Fm1Wifi implements Closeable {
         reader.start();
     }
 
+    /** The FM-1's network this app asked Android for (join), while it's up; null otherwise. */
+    private static volatile Network joined;
+    private static ConnectivityManager.NetworkCallback joining;
+    /** What join last heard: "", "joining", "joined", "not found" (for the status line). */
+    static volatile String joinState = "";
+
+    /**
+     * Asks Android for the FM-1's network by name and password (Android 10 and later): the first time Android asks
+     * the user (a small "connect to FM1-…?" box), after that it joins by itself whenever the FM-1 is on. The rest of
+     * the device keeps its own Wi-Fi for the internet where the device can be on two at once. Stays asked for until
+     * leave(): when the FM-1 restarts, Android joins again.
+     */
+    static synchronized void join(Context c, String ssid, String password) {
+        leave(c);
+        if (android.os.Build.VERSION.SDK_INT < 29 || ssid.isEmpty()) return;
+        ConnectivityManager cm = (ConnectivityManager) c.getApplicationContext().getSystemService(Context.CONNECTIVITY_SERVICE);
+        if (cm == null) return;
+        android.net.wifi.WifiNetworkSpecifier.Builder spec = new android.net.wifi.WifiNetworkSpecifier.Builder().setSsid(ssid);
+        if (!password.isEmpty()) spec.setWpa2Passphrase(password);
+        android.net.NetworkRequest request = new android.net.NetworkRequest.Builder()
+                .addTransportType(android.net.NetworkCapabilities.TRANSPORT_WIFI)
+                .removeCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                .setNetworkSpecifier(spec.build())
+                .build();
+        joining = new ConnectivityManager.NetworkCallback() {
+            @Override public void onAvailable(Network n) { joined = n; joinState = "joined"; }
+            @Override public void onLost(Network n) { if (n.equals(joined)) joined = null; joinState = "joining"; }
+            @Override public void onUnavailable() { joined = null; joinState = "not found"; }
+        };
+        joinState = "joining";
+        cm.requestNetwork(request, joining);
+    }
+
+    /** Stops asking for the FM-1's network (Android leaves it). */
+    static synchronized void leave(Context c) {
+        if (joining == null) return;
+        ConnectivityManager cm = (ConnectivityManager) c.getApplicationContext().getSystemService(Context.CONNECTIVITY_SERVICE);
+        try {
+            if (cm != null) cm.unregisterNetworkCallback(joining);
+        } catch (RuntimeException ignored) {
+        }
+        joining = null;
+        joined = null;
+        joinState = "";
+    }
+
+    /**
+     * A VPN on this device (Tailscale, say) that keeps apps off any other network refused us the FM-1's: then only a
+     * device joined to the FM-1's network as its main Wi-Fi reaches it (through the VPN's own way out), or the VPN must
+     * leave this app out (its split tunnelling / excluded apps).
+     */
+    static volatile boolean vpnBlocks;
+
+    static boolean vpnOn(Context c) {
+        ConnectivityManager cm = (ConnectivityManager) c.getSystemService(Context.CONNECTIVITY_SERVICE);
+        if (cm == null) return false;
+        for (Network n : cm.getAllNetworks()) {
+            android.net.NetworkCapabilities nc = cm.getNetworkCapabilities(n);
+            if (nc != null && nc.hasTransport(android.net.NetworkCapabilities.TRANSPORT_VPN)) return true;
+        }
+        return false;
+    }
+
     /** The network whose address is on the FM-1's (192.168.4.x), or null. */
     static Network fm1Network(Context c) {
+        Network j = joined;
+        if (j != null) return j;
         ConnectivityManager cm = (ConnectivityManager) c.getSystemService(Context.CONNECTIVITY_SERVICE);
         if (cm == null) return null;
         for (Network n : cm.getAllNetworks()) {
@@ -75,7 +140,9 @@ final class Fm1Wifi implements Closeable {
             s = new DatagramSocket();
             try {
                 n.bindSocket(s);
+                vpnBlocks = false;
             } catch (IOException e) {
+                vpnBlocks = vpnOn(c);
                 // A VPN that lets no app past it (Tailscale, say) refuses this; its routes leave the FM-1's network
                 // (192.168.4.x) to the Wi-Fi anyway, so a socket of the default network gets there too
                 s.close();
