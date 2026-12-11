@@ -198,7 +198,8 @@ final class Fm1Wifi implements Closeable {
         sender.execute(() -> {
             try {
                 socket.send(new DatagramPacket(m, m.length, fm1, PORT));
-                if (isRelease(m)) {                  // (a lost release leaves the note on: sent twice)
+                if (isRelease(m) || isAsk(m)) {      // (a lost release leaves the note on, a lost remote release the
+                                                     //  key held: sent twice; the FM-1 does a remote seq once)
                     Thread.sleep(3);
                     socket.send(new DatagramPacket(m, m.length, fm1, PORT));
                 }
@@ -206,6 +207,12 @@ final class Fm1Wifi implements Closeable {
                 // (lost on the air the same way: the mirror's keep-alive and the remote's answers cover it)
             }
         });
+    }
+
+    /** A short SysEx: the mirror's requests and the remote's presses (fm1-base 0x50 / 0x54, a seq each: a copy is
+     *  answered, not done again). Not the long ones (an update's blocks). */
+    private static boolean isAsk(byte[] m) {
+        return m.length <= 24 && (m[0] & 0xff) == 0xf0;
     }
 
     /** A note's release (note off, or note on at 0), or all notes / sound off. */
