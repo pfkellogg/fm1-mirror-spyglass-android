@@ -325,9 +325,38 @@ final class Panel {
             out.send(press(id, on));
         }
 
+        /** Lets go of every button and key held from the screen (a touch Android took away, e.g. its navigation
+         *  gesture at the bottom edge: the finger's lift never comes, and the FM-1 would keep the key held). */
+        void releaseAll() {
+            touch.clear();
+            for (int id = 0; id < 64; id++)
+                if (isHeld(id)) setHeld(id, false);
+            invalidate();
+        }
+
+        @Override
+        public void onWindowFocusChanged(boolean has) {
+            super.onWindowFocusChanged(has);
+            if (!has) releaseAll();
+        }
+
+        @Override
+        public void onVisibilityAggregated(boolean visible) {
+            super.onVisibilityAggregated(visible);
+            if (!visible) releaseAll();
+        }
+
+        @Override
+        protected void onDetachedFromWindow() {
+            releaseAll();
+            super.onDetachedFromWindow();
+        }
+
         @Override
         public boolean onTouchEvent(MotionEvent e) {
             int a = e.getActionMasked();
+            if (a == MotionEvent.ACTION_DOWN && (held != 0 || heldHi != 0))
+                releaseAll();                              // a new first finger: nothing can still be held from before
             if (a == MotionEvent.ACTION_DOWN || a == MotionEvent.ACTION_POINTER_DOWN) {
                 int i = e.getActionIndex(), pid = e.getPointerId(i);
                 int[] w = at(e.getX(i), e.getY(i));

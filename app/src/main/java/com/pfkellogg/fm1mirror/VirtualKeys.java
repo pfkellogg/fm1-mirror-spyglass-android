@@ -81,6 +81,7 @@ final class VirtualKeys extends View {
         int a = e.getActionMasked();
         int idx = e.getActionIndex();
         int id = e.getPointerId(idx);
+        if (a == MotionEvent.ACTION_DOWN) allOff();            // a new first finger: nothing can still be held from before
         switch (a) {
             case MotionEvent.ACTION_DOWN:
             case MotionEvent.ACTION_POINTER_DOWN: {
@@ -163,6 +164,12 @@ final class VirtualKeys extends View {
             remoteNote = -1;
         }
         invalidate();
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean has) {
+        super.onWindowFocusChanged(has);
+        if (!has) allOff();                                    // a touch Android took away: its lift never comes
     }
 
     @Override
