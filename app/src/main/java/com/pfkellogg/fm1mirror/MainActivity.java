@@ -3152,7 +3152,7 @@ public class MainActivity extends Activity {
         /** The Wi-Fi lamp: a big round green light at the screen's top left, in the black beside it (or over the
          *  screen's corner when there's no room). */
         private void drawWifiLamp(Canvas canvas) {
-            float r = dp(9), cx = dst.left - dp(26), cy = dst.top + dp(20);
+            float r = dp(5), cx = dst.left - dp(18), cy = dst.top + dp(12);
             if (cx - r * 1.6f < 0) cx = dst.left + dp(30);
             lamp.setStyle(Paint.Style.FILL);
             lamp.setColor(0x3328ff5a);
@@ -3164,10 +3164,10 @@ public class MainActivity extends Activity {
             lamp.setColor(0xffd2ffdc);
             canvas.drawCircle(cx - r * 0.35f, cy - r * 0.35f, r * 0.28f, lamp);   // the shine
             lamp.setColor(0xff78ff8c);
-            lamp.setTextSize(dp(12));
+            lamp.setTextSize(dp(10));
             lamp.setTextAlign(Paint.Align.CENTER);
             lamp.setFakeBoldText(true);
-            canvas.drawText("Wi-Fi", cx, cy + r * 1.6f + dp(13), lamp);
+            canvas.drawText("Wi-Fi", cx, cy + r * 1.6f + dp(10), lamp);
         }
 
         private final Paint lamp = new Paint(Paint.ANTI_ALIAS_FLAG);
