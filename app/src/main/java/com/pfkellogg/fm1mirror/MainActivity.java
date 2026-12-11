@@ -588,6 +588,7 @@ public class MainActivity extends Activity {
             }
             Fm1Port l = link;
             if (l != null && l.usb != null && !l.usb.present(um)) lost = true; // (straight USB: unplugged)
+            if (l != null && l.wifi != null && !l.wifi.present()) lost = true; // (Wi-Fi: off the FM-1's network)
             if (l != null && (lost || installing())) {
                 link = null;
                 l.close();
@@ -633,6 +634,8 @@ public class MainActivity extends Activity {
             if (l == null && !installing() && now - lookedAt >= 2000) {
                 lookedAt = now;
                 l = openFm1();
+                if (l == null && !usbFm1() && extras.isEmpty())
+                    l = Fm1Port.openWifi(this, this::onMessage); // (no cable, no Bluetooth: the FM-1's own Wi-Fi)
                 if (l == null && !extras.isEmpty()) {
                     // the one picked went and the others are all extras: the first of them becomes the one picked
                     Extra e = extras.remove(0);

@@ -39,6 +39,8 @@ final class Fm1Port implements Closeable {
     private final MidiOutputPort out;
     /** The FM-1 over USB without Android's MIDI service (an onn Google TV box, say): see UsbMidi. */
     final UsbMidi usb;
+    /** The FM-1 over Wi-Fi, its own network (fm1-base's mirror over Wi-Fi): see Fm1Wifi. */
+    final Fm1Wifi wifi;
 
     private Fm1Port(MidiDeviceInfo info, MidiDevice device, MidiInputPort in, MidiOutputPort out) {
         this.info = info;
@@ -47,6 +49,7 @@ final class Fm1Port implements Closeable {
         this.in = in;
         this.out = out;
         this.usb = null;
+        this.wifi = null;
     }
 
     private Fm1Port(UsbMidi usb) {
@@ -56,6 +59,23 @@ final class Fm1Port implements Closeable {
         this.in = null;
         this.out = null;
         this.usb = usb;
+        this.wifi = null;
+    }
+
+    private Fm1Port(Fm1Wifi wifi) {
+        this.info = null;
+        this.name = "FM-1 (Wi-Fi)";
+        this.device = null;
+        this.in = null;
+        this.out = null;
+        this.usb = null;
+        this.wifi = wifi;
+    }
+
+    /** The FM-1 over Wi-Fi, when this device is on its network; null if not. Never on the main thread. */
+    static Fm1Port openWifi(android.content.Context c, Codec.Sysex.Sink sink) {
+        Fm1Wifi w = Fm1Wifi.open(c, sink);
+        return w == null ? null : new Fm1Port(w);
     }
 
     /** Opens the FM-1 straight over USB (permission granted already); null if it can't be had. */
@@ -142,12 +162,14 @@ final class Fm1Port implements Closeable {
 
     synchronized void send(byte[] m) throws IOException {
         if (usb != null) usb.send(m);
+        else if (wifi != null) wifi.send(m);
         else in.send(m, 0, m.length);
     }
 
     @Override
     public void close() {
         if (usb != null) usb.close();
+        if (wifi != null) wifi.close();
         closeQuietly(out);
         closeQuietly(in);
         closeQuietly(device);

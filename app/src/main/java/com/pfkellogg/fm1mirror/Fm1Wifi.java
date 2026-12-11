@@ -1,0 +1,164 @@
+package com.pfkellogg.fm1mirror;
+
+import android.content.Context;
+import android.net.ConnectivityManager;
+import android.net.LinkAddress;
+import android.net.LinkProperties;
+import android.net.Network;
+
+import java.io.Closeable;
+import java.io.IOException;
+import java.net.DatagramPacket;
+import java.net.DatagramSocket;
+import java.net.Inet4Address;
+import java.net.InetAddress;
+import java.net.SocketTimeoutException;
+
+/**
+ * The FM-1 over Wi-Fi: an fm1-base firmware with the mirror over Wi-Fi (device/mirror_wifi.c), the FM-1 its own
+ * network (192.168.4.1). The same messages as over USB, in UDP datagrams to port 5959; each datagram from the FM-1
+ * starts with a 16-bit number (little-endian, one more each), then its slice of the F0..F7 stream (a message may span
+ * two). A gap in the numbers: what was being put together is dropped and the whole screen asked for again (at most
+ * twice a second); a number already had (the radio sent it again): ignored.
+ *
+ * The phone or tablet joins the FM-1's network itself (Android's Wi-Fi settings); the socket is bound to that network,
+ * so the rest of the device may keep using another for the internet.
+ */
+final class Fm1Wifi implements Closeable {
+    static final String FM1_IP = "192.168.4.1";
+    static final int PORT = 5959;
+    private static final String NET_PREFIX = "192.168.4.";
+
+    private final Context context;
+    private final Network network;
+    private final DatagramSocket socket;
+    private final InetAddress fm1;
+    private final Codec.Sysex sysex;
+    private final Thread reader;
+    private volatile boolean open = true;
+    private int next = -1;
+    private long refreshedAt;
+    /** Datagrams lost and had twice (for the status line). */
+    volatile int lost, dups;
+
+    private Fm1Wifi(Context context, Network network, DatagramSocket socket, Codec.Sysex.Sink sink) throws IOException {
+        this.context = context.getApplicationContext();
+        this.network = network;
+        this.socket = socket;
+        this.fm1 = InetAddress.getByName(FM1_IP);
+        this.sysex = new Codec.Sysex(sink);
+        reader = new Thread(this::read, "FM-1 Wi-Fi");
+        reader.setDaemon(true);
+        reader.start();
+    }
+
+    /** The network whose address is on the FM-1's (192.168.4.x), or null. */
+    static Network fm1Network(Context c) {
+        ConnectivityManager cm = (ConnectivityManager) c.getSystemService(Context.CONNECTIVITY_SERVICE);
+        if (cm == null) return null;
+        for (Network n : cm.getAllNetworks()) {
+            LinkProperties lp = cm.getLinkProperties(n);
+            if (lp == null) continue;
+            for (LinkAddress a : lp.getLinkAddresses())
+                if (a.getAddress() instanceof Inet4Address && a.getAddress().getHostAddress().startsWith(NET_PREFIX))
+                    return n;
+        }
+        return null;
+    }
+
+    /** Null unless this device is on an FM-1's network. Never on the main thread. */
+    static Fm1Wifi open(Context c, Codec.Sysex.Sink sink) {
+        Network n = fm1Network(c);
+        if (n == null) return null;
+        DatagramSocket s = null;
+        try {
+            s = new DatagramSocket();
+            try {
+                n.bindSocket(s);
+            } catch (IOException e) {
+                // A VPN that lets no app past it (Tailscale, say) refuses this; its routes leave the FM-1's network
+                // (192.168.4.x) to the Wi-Fi anyway, so a socket of the default network gets there too
+                s.close();
+                s = new DatagramSocket();
+            }
+            s.setSoTimeout(500);
+            return new Fm1Wifi(c, n, s, sink);
+        } catch (IOException e) {
+            if (s != null) s.close();
+            return null;
+        }
+    }
+
+    private long checkedAt;
+    private boolean there = true;
+
+    /** Still on the FM-1's network (looked at every 2 s: the link loop asks each pass). */
+    boolean present() {
+        long now = System.currentTimeMillis();
+        if (now - checkedAt >= 2000) {
+            checkedAt = now;
+            there = network.equals(fm1Network(context));
+        }
+        return open && there;
+    }
+
+    /** Sends go out from a thread of their own: a button pressed on the main thread may send (Android forbids the
+     * network there), and a send never waits on the caller. */
+    private final java.util.concurrent.ExecutorService sender = java.util.concurrent.Executors.newSingleThreadExecutor();
+
+    void send(byte[] m) throws IOException {
+        if (!open) throw new IOException("closed");
+        sender.execute(() -> {
+            try {
+                socket.send(new DatagramPacket(m, m.length, fm1, PORT));
+            } catch (IOException ignored) {
+                // (lost on the air the same way: the mirror's keep-alive and the remote's answers cover it)
+            }
+        });
+    }
+
+    private void read() {
+        byte[] buf = new byte[2048];
+        DatagramPacket p = new DatagramPacket(buf, buf.length);
+        while (open) {
+            try {
+                socket.receive(p);
+            } catch (SocketTimeoutException e) {
+                continue;
+            } catch (IOException e) {
+                break;
+            }
+            int len = p.getLength();
+            if (len < 2) continue;
+            int n = (buf[0] & 255) | (buf[1] & 255) << 8;
+            if (next >= 0) {
+                int ahead = (n - next) & 0xFFFF;
+                if (ahead >= 0x8000) {               // one already had
+                    dups++;
+                    continue;
+                }
+                if (ahead != 0) {                    // a gap: the part in hand is spoiled
+                    lost += ahead;
+                    sysex.feed(new byte[] {(byte) 0x80}, 0, 1);
+                    long now = System.currentTimeMillis();
+                    if (now - refreshedAt > 500) {
+                        refreshedAt = now;
+                        try {
+                            send(Fm1Base.request(2));
+                        } catch (IOException ignored) {
+                        }
+                    }
+                }
+            }
+            next = (n + 1) & 0xFFFF;
+            sysex.feed(buf, 2, len - 2);
+        }
+    }
+
+    @Override
+    public void close() {
+        open = false;
+        sender.shutdown();
+        socket.close();
+    }
+}
