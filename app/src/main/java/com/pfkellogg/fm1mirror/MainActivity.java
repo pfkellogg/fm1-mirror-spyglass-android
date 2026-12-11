@@ -1845,7 +1845,13 @@ public class MainActivity extends Activity {
                 : onWifi && Fm1Wifi.vpnBlocks && !screenSince(opened) ? "Wi-Fi: VPN" : onWifi ? "Wi-Fi: on"
                 : prefs.getString("wifiName", "").isEmpty() ? "Wi-Fi…"
                 : Fm1Wifi.joinState.equals("not found") ? "Wi-Fi: not found" : "Wi-Fi: joining";
-        if (wf != null && !wf.contentEquals(wifiButton.getText())) wifiButton.setText(wf);
+        if (wf != null && wf.equals("Wi-Fi: on")) wf = "\u25CF Wi-Fi";   // the light: lit while the FM-1 comes over Wi-Fi
+        boolean lit = "\u25CF Wi-Fi".equals(wf);
+        if (wf != null && !wf.contentEquals(wifiButton.getText())) {
+            wifiButton.setText(wf);
+            wifiButton.setBackground(lit ? buttonLook(0xff28e650, 0xff14a032) : buttonLook());
+            wifiButton.setContentDescription(lit ? "Wi-Fi: on. The FM-1 is connected over Wi-Fi" : wf);
+        }
         wifiButton.setVisibility(wf != null ? View.VISIBLE : View.GONE);
         if (bleLinked != shownLinked) { // the panel says whether the radio link is up
             shownLinked = bleLinked;
@@ -2948,6 +2954,11 @@ public class MainActivity extends Activity {
     /** Every button's look: rounded yellow, black bold text; pressed a deeper yellow; with the remote's focus on it (a
      *  TV) white with a thick blue edge, so you can see where you are. */
     private android.graphics.drawable.StateListDrawable buttonLook() {
+        return buttonLook(0xffffd60a, 0xffb89600);
+    }
+
+    /** A button's look with its own colour (fill, edge): the Wi-Fi light is green while the FM-1 comes over Wi-Fi. */
+    private android.graphics.drawable.StateListDrawable buttonLook(int fill, int edge) {
         float r = dp(14);
         android.graphics.drawable.GradientDrawable on = new android.graphics.drawable.GradientDrawable();
         on.setColor(Color.WHITE);
@@ -2957,8 +2968,8 @@ public class MainActivity extends Activity {
         down.setColor(0xffe0b800);
         down.setCornerRadius(r);
         android.graphics.drawable.GradientDrawable off = new android.graphics.drawable.GradientDrawable();
-        off.setColor(0xffffd60a);
-        off.setStroke(dp(1), 0xffb89600);
+        off.setColor(fill);
+        off.setStroke(dp(1), edge);
         off.setCornerRadius(r);
         android.graphics.drawable.StateListDrawable bg = new android.graphics.drawable.StateListDrawable();
         bg.addState(new int[] {android.R.attr.state_focused}, on);
