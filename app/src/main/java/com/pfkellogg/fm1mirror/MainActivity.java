@@ -1657,6 +1657,11 @@ public class MainActivity extends Activity {
             case "connecting":
                 heading("Connecting to the FM-1…");
                 break;
+            case "wifi":
+                heading("Waiting for the FM-1's screen over Wi-Fi…");
+                body("This tablet is on the FM-1's Wi-Fi network. Its screen comes by itself, usually within a few seconds (a little longer just after the FM-1 is switched on).");
+                body("If it doesn't come: move closer to the FM-1, or check that its firmware has the Big Screen over Wi-Fi turned on.");
+                break;
             case "original":
                 heading("This FM-1 has M-VAVE's original firmware");
                 makeBig();
@@ -1772,6 +1777,9 @@ public class MainActivity extends Activity {
         if (l == null) return "plug:" + (bleOff ? "off" : "") + (bleOther != null ? "busy" : ""); // the panel redraws when Bluetooth changes
         // The FM-1 only sends what changes, so a still screen is quiet: once it has come, keep it.
         if (screenSince(opened)) return null;
+        // Over Wi-Fi: only a firmware with the mirror over Wi-Fi makes this network, so no firmware advice (installs
+        // need USB anyway); a quiet moment is the FM-1 starting up, or the radio, and the screen comes by itself.
+        if (l.wifi != null) return "wifi";
         if (System.currentTimeMillis() - opened < QUIET) return "connecting";
         String id;
         synchronized (this) {
