@@ -76,13 +76,33 @@ final class Fm1Wifi implements Closeable {
                 .removeCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET)
                 .setNetworkSpecifier(spec.build())
                 .build();
+        final Context app = c.getApplicationContext();
         joining = new ConnectivityManager.NetworkCallback() {
             @Override public void onAvailable(Network n) { joined = n; joinState = "joined"; }
-            @Override public void onLost(Network n) { if (n.equals(joined)) joined = null; joinState = "joining"; }
-            @Override public void onUnavailable() { joined = null; joinState = "not found"; }
+            @Override public void onLost(Network n) {
+                if (n.equals(joined)) joined = null;
+                joinState = "joining";
+                again(app, ssid, password, this, 3000); // Android doesn't join it again by itself: ask again
+            }
+            @Override public void onUnavailable() {
+                joined = null;
+                joinState = "not found";
+                again(app, ssid, password, this, 10000); // (the FM-1 off, or restarting: keep looking)
+            }
         };
         joinState = "joining";
         cm.requestNetwork(request, joining);
+    }
+
+    private static final android.os.Handler later = new android.os.Handler(android.os.Looper.getMainLooper());
+
+    /** Asks again after `ms`, unless leave() or another join came first. */
+    private static void again(Context c, String ssid, String password, ConnectivityManager.NetworkCallback was, long ms) {
+        later.postDelayed(() -> {
+            synchronized (Fm1Wifi.class) {
+                if (joining == was) join(c, ssid, password);
+            }
+        }, ms);
     }
 
     /** Stops asking for the FM-1's network (Android leaves it). */
