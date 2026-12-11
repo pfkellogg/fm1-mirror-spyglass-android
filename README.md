@@ -255,6 +255,32 @@ phone or computer that once **paired** with it keeps reconnecting in the backgro
 Bluetooth menu says "Disconnected". Forget (unpair) **FM1 Community_BLE** on that device: on Google TV,
 **Settings › Remotes & Accessories › FM1 Community_BLE › Forget**.
 
+## Over Wi-Fi (beta)
+
+**A beta, on the `wifi-bigscreen-test` branch, not in a release yet.** No cable and no router: the FM-1 makes
+its own Wi-Fi network, and the tablet joins it. It needs an fm1-base firmware built with Wi-Fi and the mirror
+(fm1-base's [docs/wifi/MIRROR.md](https://github.com/charlesvestal/fm1-base); so far only test builds). Android 10
+or later.
+
+1. Switch the FM-1 on. As it starts, its screen shows its network's name (**FM1-** and four letters) and its
+   password for a moment.
+2. In the app, tap **Wi-Fi…** at the top and type them. Android asks once to **Connect** to the device; after that
+   the app joins by itself whenever the FM-1 is on (also after the FM-1 restarts).
+3. A small **green light marked Wi-Fi** beside the FM-1's screen says the screen comes over Wi-Fi. The
+   on-screen keys, knobs and buttons play the FM-1 over Wi-Fi too, and so does a keyboard plugged into the tablet.
+
+The FM-1 serves up to three screens over Wi-Fi at once (two tablets and a Mac, say), plus one on its cable. Every
+key release is sent twice, and the FM-1 lets go of every key if the app goes quiet for 3 seconds, so a lost
+message can't leave a note ringing.
+
+**A VPN on the tablet (Tailscale, say) blocks it:** the button says **Wi-Fi: VPN**. Leave the app out of the VPN
+(Tailscale: **Settings › Excluded apps**).
+
+Why Wi-Fi rather than Bluetooth for the screen: Bluetooth MIDI carries about 10 KB/s at best, and a busy FM-1
+screen needs up to about 100 KB/s, which we measured going through over Wi-Fi with room to spare; a message from
+the tablet reached the FM-1 and came back in about 3 ms. The FM-1 has one radio for both, and the Wi-Fi test
+builds keep Bluetooth off.
+
 ## If there's no sound
 
 - **The keyboard's volume slider** (a Keystation has one) sets the FM-1's volume. Slid down, the FM-1
