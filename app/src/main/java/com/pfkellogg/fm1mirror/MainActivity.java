@@ -577,6 +577,19 @@ public class MainActivity extends Activity {
     // ---- the link: open the FM-1, keep saying hello, ask what it is
 
     /** On a thread of its own: opening waits for Android, and the FM-1 stops sending 3 s after the last hello. */
+    /** All notes off in the sounds of this device: the built-in AIK Piano and the Mellotron. */
+    private void silenceHere() {
+        byte[] off = new byte[48];
+        for (int ch = 0; ch < 16; ch++) {
+            off[ch * 3] = (byte) (0xb0 | ch);
+            off[ch * 3 + 1] = 123;
+        }
+        Inputs in = inputs;
+        if (in != null && in.synth != null) in.synth.midi(off);
+        Mellotron mel = Mellotron.active;
+        if (mel != null) mel.allOff();
+    }
+
     private void keepLinked(int gen) {
         long lookedAt = 0, helloAt = 0, keysLookedAt = 0, otherAt = 0, baseAt = 0, extrasAt = 0;
         boolean askedIdentity = false, askedBuild = false, askedInfo = false, baseFirst = true;
@@ -586,7 +599,15 @@ public class MainActivity extends Activity {
         final long[] baseAskAt = {1000, 5000, 6000}; // ms after opening: clear of the questions at 2, 3 and 4 s
         Fm1Port told = null;
         boolean downSent = false; // the FM-1 turned down (CC 11) on this link
+        Fm1Port heldBy = null; // the link notes went to last time round
         while (running && gen == linkGen) {
+            if (link != heldBy) {
+                // The FM-1 came or went (a restart over Wi-Fi, a cable): the keys' notes change places between it and
+                // the sounds here, so a note started on one would wait for its release on the other: all off, both.
+                heldBy = link;
+                silenceHere();
+                if (heldBy != null) Keys.silence(heldBy);
+            }
             if (rescan) {
                 rescan = false;
                 lookedAt = 0;
