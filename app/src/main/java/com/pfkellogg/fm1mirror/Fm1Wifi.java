@@ -198,10 +198,23 @@ final class Fm1Wifi implements Closeable {
         sender.execute(() -> {
             try {
                 socket.send(new DatagramPacket(m, m.length, fm1, PORT));
-            } catch (IOException ignored) {
+                if (isRelease(m)) {                  // (a lost release leaves the note on: sent twice)
+                    Thread.sleep(3);
+                    socket.send(new DatagramPacket(m, m.length, fm1, PORT));
+                }
+            } catch (IOException | InterruptedException ignored) {
                 // (lost on the air the same way: the mirror's keep-alive and the remote's answers cover it)
             }
         });
+    }
+
+    /** A note's release (note off, or note on at 0), or all notes / sound off. */
+    private static boolean isRelease(byte[] m) {
+        if (m.length < 2) return false;
+        int s = m[0] & 0xf0;
+        if (s == 0x80) return true;
+        if (s == 0x90) return m.length >= 3 && m[2] == 0;
+        return s == 0xb0 && (m[1] == 120 || m[1] == 123);
     }
 
     private void read() {
