@@ -1845,12 +1845,11 @@ public class MainActivity extends Activity {
                 : onWifi && Fm1Wifi.vpnBlocks && !screenSince(opened) ? "Wi-Fi: VPN" : onWifi ? "Wi-Fi: on"
                 : prefs.getString("wifiName", "").isEmpty() ? "Wi-Fi…"
                 : Fm1Wifi.joinState.equals("not found") ? "Wi-Fi: not found" : "Wi-Fi: joining";
-        if (wf != null && wf.equals("Wi-Fi: on")) wf = "\u25CF Wi-Fi";   // the light: lit while the FM-1 comes over Wi-Fi
-        boolean lit = "\u25CF Wi-Fi".equals(wf);
-        if (wf != null && !wf.contentEquals(wifiButton.getText())) {
-            wifiButton.setText(wf);
-            wifiButton.setBackground(lit ? buttonLook(0xff28e650, 0xff14a032) : buttonLook());
-            wifiButton.setContentDescription(lit ? "Wi-Fi: on. The FM-1 is connected over Wi-Fi" : wf);
+        if (wf != null && !wf.contentEquals(wifiButton.getText())) wifiButton.setText(wf);
+        if (onWifi != wifiLamp) { // the lamp beside the screen (ScreenView)
+            wifiLamp = onWifi;
+            screen.setContentDescription(onWifi ? "The FM-1 is connected over Wi-Fi" : null);
+            screen.invalidate();
         }
         wifiButton.setVisibility(wf != null ? View.VISIBLE : View.GONE);
         if (bleLinked != shownLinked) { // the panel says whether the radio link is up
@@ -1860,6 +1859,8 @@ public class MainActivity extends Activity {
     }
 
     private boolean shownLinked;
+    /** The FM-1 comes over Wi-Fi: a big green lamp beside its screen. */
+    private boolean wifiLamp;
 
     /** The FM-1's own Wi-Fi network: its name and password (shown on its screen), saved; Android joins it. */
     private void askWifi() {
@@ -3145,7 +3146,31 @@ public class MainActivity extends Activity {
             boolean sm = smoothOn && smoothReady;
             paint.setFilterBitmap(sm);
             canvas.drawBitmap(sm ? smooth : bitmap, sm ? smoothSrc : src, dst, paint);
+            if (wifiLamp) drawWifiLamp(canvas);
         }
+
+        /** The Wi-Fi lamp: a big round green light at the screen's top left, in the black beside it (or over the
+         *  screen's corner when there's no room). */
+        private void drawWifiLamp(Canvas canvas) {
+            float r = dp(9), cx = dst.left - dp(26), cy = dst.top + dp(20);
+            if (cx - r * 1.6f < 0) cx = dst.left + dp(30);
+            lamp.setStyle(Paint.Style.FILL);
+            lamp.setColor(0x3328ff5a);
+            canvas.drawCircle(cx, cy, r * 1.6f, lamp);           // the glow
+            lamp.setColor(0x6628ff5a);
+            canvas.drawCircle(cx, cy, r * 1.3f, lamp);
+            lamp.setColor(0xff28e650);
+            canvas.drawCircle(cx, cy, r, lamp);
+            lamp.setColor(0xffd2ffdc);
+            canvas.drawCircle(cx - r * 0.35f, cy - r * 0.35f, r * 0.28f, lamp);   // the shine
+            lamp.setColor(0xff78ff8c);
+            lamp.setTextSize(dp(12));
+            lamp.setTextAlign(Paint.Align.CENTER);
+            lamp.setFakeBoldText(true);
+            canvas.drawText("Wi-Fi", cx, cy + r * 1.6f + dp(13), lamp);
+        }
+
+        private final Paint lamp = new Paint(Paint.ANTI_ALIAS_FLAG);
 
         /** Every FM-1's screen at once, in as many columns as make them biggest; the one picked framed in yellow. */
         private void drawSideBySide(Canvas canvas) {
